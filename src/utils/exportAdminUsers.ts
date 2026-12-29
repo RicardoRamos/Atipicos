@@ -51,13 +51,13 @@ function formatDateSlug(): string {
 }
 
 function buildBrandSlug(brandName: string): string {
-  const clean = (brandName || 'hub-consultivo')
+  const clean = (brandName || 'bussola-atipica')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return clean || 'hub-consultivo';
+  return clean || 'bussola-atipica';
 }
 
 /**
@@ -205,7 +205,7 @@ function buildExportDatasets({
       Status: translateRequestStatus(r.status),
       'Nível': '—',
       'Tipo de Liberação': r.status === 'pending' ? 'Aguardando aprovação' : 'Não liberado',
-      'Etapas Liberadas': 'Diagnóstico (degustação)',
+      'Etapas Liberadas': 'Leitura de Sinais (degustação)',
       'Observação / Mensagem': sanitizeCellText(r.message),
       'Responsável': r.reviewedBy || '—',
       'Data de Cadastro': formatDateTimePtBr(r.createdAt),

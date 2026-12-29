@@ -4,6 +4,10 @@ export type SpinCode = 'S' | 'P' | 'I' | 'N';
 
 export type IntensityLevel = 'Baixa' | 'Média' | 'Alta';
 
+export type AudienceMode = 'parents' | 'self';
+
+export type NeuroLens = 'geral' | 'tea' | 'tdah' | 'audhd';
+
 export type AppModuleKey = 'explorer' | 'matrix' | 'diagnostic' | 'playbook';
 
 export type AppView = AppModuleKey | 'admin';
@@ -21,8 +25,71 @@ export interface BrandSettings {
 }
 
 export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
-  brandName: 'Hub Consultivo',
+  brandName: 'Bússola Atípica',
   logoDataUrl: null,
+};
+
+export const AUDIENCE_META: Record<
+  AudienceMode,
+  {
+    key: AudienceMode;
+    label: string;
+    shortLabel: string;
+    tagline: string;
+    description: string;
+  }
+> = {
+  parents: {
+    key: 'parents',
+    label: 'Pais e Cuidadores',
+    shortLabel: 'Pais e Cuidadores',
+    tagline: 'Para mães, pais, familiares e educadores',
+    description:
+      'Observe sinais no dia a dia, reduza atritos em transições e construa combinados claros que respeitam o perfil da criança, adolescente ou pessoa acompanhada.',
+  },
+  self: {
+    key: 'self',
+    label: 'Autoconhecimento Atípico',
+    shortLabel: 'Autoconhecimento',
+    tagline: 'Para jovens e adultos neurodivergentes',
+    description:
+      'Mapeie seu próprio ritmo de energia, reconheça gatilhos de sobrecarga antes do esgotamento e crie estratégias práticas de organização e comunicação.',
+  },
+};
+
+export const NEURO_LENS_META: Record<
+  NeuroLens,
+  {
+    key: NeuroLens;
+    label: string;
+    shortLabel: string;
+    summary: string;
+  }
+> = {
+  geral: {
+    key: 'geral',
+    label: 'Visão Geral',
+    shortLabel: 'Geral',
+    summary: 'Leitura comportamental ampla com foco em comunicação clara e regulação.',
+  },
+  tea: {
+    key: 'tea',
+    label: 'TEA (Autismo)',
+    shortLabel: 'TEA',
+    summary: 'Previsibilidade, comunicação direta/literal, aviso em transições e conforto sensorial.',
+  },
+  tdah: {
+    key: 'tdah',
+    label: 'TDAH',
+    shortLabel: 'TDAH',
+    summary: 'Micro-passos, redução de atrito para começar, suporte executivo e engajamento.',
+  },
+  audhd: {
+    key: 'audhd',
+    label: 'AuDHD (TEA + TDAH)',
+    shortLabel: 'AuDHD',
+    summary: 'Equilíbrio entre necessidade de rotina previsível e busca por novidade e estímulo.',
+  },
 };
 
 export const APP_MODULES_META: Array<{
@@ -35,25 +102,25 @@ export const APP_MODULES_META: Array<{
     key: 'explorer',
     label: 'Guia de Perfis',
     shortLabel: 'Guia de Perfis',
-    description: 'Estudo do quadrante, motivadores e etapas de condução por perfil.',
+    description: 'Estudo do quadrante, lente TEA/TDAH/AuDHD, sobrecarga e etapas de condução.',
   },
   {
     key: 'matrix',
     label: 'Matriz Comparativa',
     shortLabel: 'Matriz',
-    description: 'Comparação lado a lado da intensidade em cada etapa da reunião.',
+    description: 'Comparação lado a lado da prioridade em cada etapa de acolhimento e combinado.',
   },
   {
     key: 'diagnostic',
-    label: 'Diagnóstico',
-    shortLabel: 'Diagnóstico',
-    description: 'Questionário de 6 sinais com leitura dos eixos comportamentais.',
+    label: 'Leitura de Sinais',
+    shortLabel: 'Leitura de Sinais',
+    description: 'Questionário de 6 sinais cotidianos com leitura dos eixos comportamentais.',
   },
   {
     key: 'playbook',
     label: 'Roteiro',
     shortLabel: 'Roteiro',
-    description: 'Roteiro de reunião, Dicas Inteligentes, Q&A e exportação em PDF.',
+    description: 'Plano de direcionamento, Dicas Inteligentes, regulação e exportação em PDF.',
   },
 ];
 
@@ -115,6 +182,18 @@ export interface ContextualSmartTip extends SmartStageTip {
   alertaContexto: string | null;
 }
 
+export interface NeuroLensGuidance {
+  focoPrincipal: string;
+  estrategiasPraticas: string[];
+  cuidadoEspecifico: string;
+}
+
+export interface OverloadRegulationData {
+  sinaisDeAlerta: string[];
+  comoRegularNaHora: string[];
+  oQueEvitarNaCrise: string;
+}
+
 export interface DiscProfileData {
   key: DiscKey;
   letra: DiscKey;
@@ -129,6 +208,8 @@ export interface DiscProfileData {
   estiloComunicacao: string;
   comoLidar: string;
   sinaisObservaveis: string[];
+  sobrecarga: OverloadRegulationData;
+  lentes: Record<NeuroLens, NeuroLensGuidance>;
   etapas: SpinStageData[];
   /** Accent styling classes (paired with explicit text labels for accessibility) */
   colors: {

@@ -103,7 +103,7 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
             <p className="text-sm leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
               Você entrou com <strong className="font-semibold text-[#111318] dark:text-[#F1F5F9]">{userEmail}</strong>.{' '}
               {isRevoked
-                ? 'O administrador desativou a permissão desta conta. Fale com o responsável pela equipe para reativar seu acesso.'
+                ? 'O administrador desativou a permissão desta conta. Fale com o responsável pela plataforma para reativar seu acesso.'
                 : 'O acesso ao painel completo é restrito a usuários autorizados pelo administrador.'}
             </p>
           </div>
@@ -118,7 +118,7 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
                   <div className="space-y-1">
                     <div className="font-semibold">Solicitação não aprovada</div>
                     <p className="text-xs leading-relaxed">
-                      Sua solicitação anterior não foi aprovada pelo administrador. Caso precise de acesso, entre em contato diretamente com o gestor responsável.
+                      Sua solicitação anterior não foi aprovada pelo administrador. Caso precise de acesso, entre em contato diretamente com o responsável pela plataforma.
                     </p>
                   </div>
                 </div>
@@ -155,14 +155,14 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
 
                   <label className="block space-y-1.5">
                     <span className="block text-xs font-medium text-[#525866] dark:text-[#94A3B8]">
-                      Equipe ou motivo do acesso (opcional)
+                      Seu contexto ou motivo do acesso (opcional)
                     </span>
                     <textarea
                       rows={3}
                       maxLength={300}
                       value={messageInput}
                       onChange={(e) => setMessageInput(e.target.value)}
-                      placeholder="Ex.: Executivo de contas — time comercial B2B"
+                      placeholder="Ex.: Mãe de criança com TEA / Adulto com TDAH buscando autoconhecimento"
                       className="w-full resize-y rounded-xl border border-[#D8DCE4] bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#111318] outline-none transition-colors focus:border-[#111318] focus:bg-white dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#F1F5F9] dark:focus:border-[#94A3B8] dark:focus:bg-[#222836]"
                     />
                   </label>

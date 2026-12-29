@@ -1,8 +1,9 @@
 import React, { useRef } from 'react';
-import { DISC_PROFILES } from '../data/discSpinData';
-import { DiscKey } from '../types';
+import { getProfiles } from '../data/discSpinData';
+import { AudienceMode, DiscKey } from '../types';
 
 interface SpinFlowSvgProps {
+  audienceMode: AudienceMode;
   profileKey: DiscKey;
   activeStepIndex: number;
   onSelectStep: (idx: number) => void;
@@ -12,13 +13,14 @@ interface SpinFlowSvgProps {
 const NODE_POSITIONS = [16, 186, 356, 526];
 
 export const SpinFlowSvg: React.FC<SpinFlowSvgProps> = ({
+  audienceMode,
   profileKey,
   activeStepIndex,
   onSelectStep,
   isDark,
 }) => {
   const nodeRefs = useRef<Array<SVGGElement | null>>([]);
-  const profile = DISC_PROFILES[profileKey];
+  const profile = getProfiles(audienceMode)[profileKey];
   const accent = isDark ? profile.colors.hexDark : profile.colors.hexLight;
   const surfaceDefault = isDark ? '#15181E' : '#FFFFFF';
   const strokeDefault = isDark ? '#2B313D' : '#E2E5EC';
@@ -58,7 +60,7 @@ export const SpinFlowSvg: React.FC<SpinFlowSvgProps> = ({
       <svg
         viewBox="0 0 680 140"
         role="group"
-        aria-label="Fluxo de etapas da reunião: Situação, Problema, Implicação e Necessidade de Solução"
+        aria-label="Fluxo de 4 etapas: Sinais, Ponto de Fricção, Impacto e Necessidade, Novo Combinado"
         className="mx-auto block h-auto w-full max-w-[760px] select-none"
       >
         <defs>
@@ -101,7 +103,7 @@ export const SpinFlowSvg: React.FC<SpinFlowSvgProps> = ({
           />
         ))}
 
-        {/* 4 SPIN Stage Nodes */}
+        {/* 4 Stage Nodes */}
         {profile.etapas.map((etapa, idx) => {
           const isActive = idx === activeStepIndex;
           const x = NODE_POSITIONS[idx];
@@ -116,7 +118,7 @@ export const SpinFlowSvg: React.FC<SpinFlowSvgProps> = ({
               role="button"
               tabIndex={isActive ? 0 : -1}
               aria-pressed={isActive}
-              aria-label={`Etapa ${etapa.etapa} — Intensidade ${etapa.intensidade}`}
+              aria-label={`Etapa ${etapa.etapa} — Prioridade ${etapa.intensidade}`}
               onClick={() => onSelectStep(idx)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className="cursor-pointer outline-none"
@@ -138,7 +140,7 @@ export const SpinFlowSvg: React.FC<SpinFlowSvgProps> = ({
                 y="35"
                 textAnchor="middle"
                 fontFamily="var(--font-sans)"
-                fontSize="14.5"
+                fontSize="13.5"
                 fontWeight={isActive ? '600' : '500'}
                 fill={textPrimary}
               >
@@ -156,7 +158,7 @@ export const SpinFlowSvg: React.FC<SpinFlowSvgProps> = ({
                 {etapa.intensidade}
               </text>
 
-              {/* 3 Intensity Pips */}
+              {/* 3 Priority Pips */}
               {[0, 1, 2].map((pipIdx) => {
                 const filled = pipIdx < etapa.nivelNumerico;
                 return (

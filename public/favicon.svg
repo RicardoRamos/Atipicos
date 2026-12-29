@@ -1,7 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#111318" />
-  <rect x="13" y="13" width="16" height="16" rx="4" stroke="#FFFFFF" stroke-width="4" />
-  <rect x="35" y="13" width="16" height="16" rx="4" stroke="#FFFFFF" stroke-width="4" />
-  <rect x="13" y="35" width="16" height="16" rx="4" stroke="#FFFFFF" stroke-width="4" />
-  <rect x="35" y="35" width="16" height="16" rx="4" stroke="#FFFFFF" stroke-width="4" />
+  <style>
+    .ring-stroke { stroke: #111318; }
+    .accent-fill { fill: #0284C7; }
+    .pivot-fill { fill: #111318; }
+    @media (prefers-color-scheme: dark) {
+      .ring-stroke { stroke: #F8FAFC; }
+      .accent-fill { fill: #38BDF8; }
+      .pivot-fill { fill: #F8FAFC; }
+    }
+  </style>
+  <circle cx="32" cy="32" r="26" class="ring-stroke" stroke-width="4" stroke-opacity="0.92" />
+  <path d="M32 6V12M32 52V58M6 32H12M52 32H58" class="ring-stroke" stroke-width="3.6" stroke-linecap="round" stroke-opacity="0.55" />
+  <path d="M44.5 19.5L36.2 36.2L19.5 44.5L27.8 27.8L44.5 19.5Z" class="ring-stroke" stroke-width="3.4" stroke-linejoin="round" />
+  <path d="M44.5 19.5L36.2 36.2L27.8 27.8L44.5 19.5Z" class="accent-fill" />
+  <circle cx="32" cy="32" r="3" class="pivot-fill" />
 </svg>

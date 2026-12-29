@@ -1,27 +1,28 @@
 import React, { useState } from 'react';
 import { ArrowUpRight, AlertTriangle } from 'lucide-react';
-import { DISC_ORDER, DISC_PROFILES, SPIN_META } from '../data/discSpinData';
-import { DiscKey, SpinCode } from '../types';
+import { DISC_ORDER, getProfiles, getSpinMeta } from '../data/discSpinData';
+import { AudienceMode, DiscKey, SpinCode } from '../types';
 
 interface MatrixViewProps {
+  audienceMode: AudienceMode;
   selectedProfile: DiscKey;
   onInspectProfile: (profile: DiscKey, stageIdx?: number) => void;
 }
 
-const STAGE_FILTERS: Array<{ id: SpinCode; label: string }> = [
-  { id: 'S', label: 'S · Situação' },
-  { id: 'P', label: 'P · Problema' },
-  { id: 'I', label: 'I · Implicação' },
-  { id: 'N', label: 'N · Solução' },
-];
+const STAGE_ORDER: SpinCode[] = ['S', 'P', 'I', 'N'];
 
 export const MatrixView: React.FC<MatrixViewProps> = ({
+  audienceMode,
   selectedProfile,
   onInspectProfile,
 }) => {
   const [selectedStage, setSelectedStage] = useState<SpinCode>('P');
   const stageIdxMap: Record<SpinCode, number> = { S: 0, P: 1, I: 2, N: 3 };
   const currentStageIdx = stageIdxMap[selectedStage];
+
+  const profiles = getProfiles(audienceMode);
+  const stageMeta = getSpinMeta(audienceMode);
+  const isParents = audienceMode === 'parents';
 
   return (
     <div className="space-y-10">
@@ -31,18 +32,20 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
           Matriz Comparativa de Perfis e Etapas
         </h1>
         <p className="max-w-3xl text-[15px] leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-          Compare lado a lado onde concentrar energia em cada etapa da condução comercial conforme o perfil comportamental do decisor.
+          {isParents
+            ? 'Compare lado a lado onde concentrar energia em cada etapa de acolhimento e combinado conforme o perfil comportamental da pessoa.'
+            : 'Compare lado a lado qual etapa exige mais cuidado no seu autocuidado e organização conforme o seu perfil comportamental.'}
         </p>
       </section>
 
-      {/* Intensity Overview Table */}
+      {/* Priority Overview Table */}
       <section
-        aria-label="Tabela comparativa de intensidades por perfil comportamental"
+        aria-label="Tabela comparativa de prioridades por perfil comportamental"
         className="overflow-hidden rounded-2xl border border-[#E4E6EC] bg-white dark:border-[#242933] dark:bg-[#15181E]"
       >
         <div className="border-b border-[#E4E6EC] px-6 py-4 dark:border-[#242933]">
           <h2 className="text-base font-semibold text-[#111318] dark:text-[#F1F5F9]">
-            Mapa de Intensidade por Etapa
+            Mapa de Prioridade por Etapa
           </h2>
         </div>
 
@@ -52,16 +55,17 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
               <tr className="border-b border-[#E4E6EC] bg-[#F8FAFC] text-xs font-semibold text-[#525866] dark:border-[#242933] dark:bg-[#191D26] dark:text-[#94A3B8]">
                 <th className="px-6 py-3.5">Perfil Comportamental</th>
                 <th className="px-4 py-3.5">Ritmo e Eixo</th>
-                <th className="px-4 py-3.5">S · Situação</th>
-                <th className="px-4 py-3.5">P · Problema</th>
-                <th className="px-4 py-3.5">I · Implicação</th>
-                <th className="px-4 py-3.5">N · Solução</th>
+                {STAGE_ORDER.map((code) => (
+                  <th key={code} className="px-4 py-3.5">
+                    {stageMeta[code].shortTitle}
+                  </th>
+                ))}
                 <th className="px-6 py-3.5 text-right">Ação</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E4E6EC] text-sm dark:divide-[#242933]">
               {DISC_ORDER.map((key) => {
-                const profile = DISC_PROFILES[key];
+                const profile = profiles[key];
                 const isSelected = key === selectedProfile;
                 return (
                   <tr
@@ -132,14 +136,14 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
       </section>
 
       {/* Stage-by-Stage Side-by-Side Comparison */}
-      <section aria-label="Comparação tática detalhada por etapa" className="space-y-5">
+      <section aria-label="Comparação detalhada por etapa" className="space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9]">
-              Comparativo por Etapa — {SPIN_META[selectedStage].fullName}
+              Comparativo por Etapa — {stageMeta[selectedStage].fullName}
             </h2>
             <p className="mt-1 text-sm text-[#525866] dark:text-[#9CA3AF]">
-              {SPIN_META[selectedStage].description}
+              {stageMeta[selectedStage].description}
             </p>
           </div>
 
@@ -148,23 +152,23 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
             aria-label="Filtrar etapa para comparação"
             className="inline-grid grid-cols-2 gap-1 rounded-xl bg-[#ECEEF2] p-1 dark:bg-[#181C24] sm:flex sm:items-center"
           >
-            {STAGE_FILTERS.map((stage, idx) => {
-              const active = stage.id === selectedStage;
+            {STAGE_ORDER.map((stageId, idx) => {
+              const active = stageId === selectedStage;
               return (
                 <button
-                  key={stage.id}
+                  key={stageId}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setSelectedStage(stage.id)}
+                  onClick={() => setSelectedStage(stageId)}
                   onKeyDown={(e) => {
                     if (e.key === 'ArrowRight') {
                       e.preventDefault();
-                      setSelectedStage(STAGE_FILTERS[(idx + 1) % STAGE_FILTERS.length].id);
+                      setSelectedStage(STAGE_ORDER[(idx + 1) % STAGE_ORDER.length]);
                     } else if (e.key === 'ArrowLeft') {
                       e.preventDefault();
                       setSelectedStage(
-                        STAGE_FILTERS[(idx + STAGE_FILTERS.length - 1) % STAGE_FILTERS.length].id,
+                        STAGE_ORDER[(idx + STAGE_ORDER.length - 1) % STAGE_ORDER.length],
                       );
                     }
                   }}
@@ -174,7 +178,7 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
                       : 'text-[#525866] hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white'
                   }`}
                 >
-                  {stage.label}
+                  {stageMeta[stageId].shortTitle}
                 </button>
               );
             })}
@@ -183,7 +187,7 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {DISC_ORDER.map((key) => {
-            const profile = DISC_PROFILES[key];
+            const profile = profiles[key];
             const etapa = profile.etapas[currentStageIdx];
 
             return (
@@ -202,7 +206,7 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
                       </h3>
                     </div>
                     <div className="flex items-center gap-2 font-mono text-xs text-[#525866] dark:text-[#94A3B8]">
-                      <span>Intensidade {etapa.intensidade}</span>
+                      <span>Prioridade {etapa.intensidade}</span>
                       <span className="flex items-center gap-0.5" aria-hidden="true">
                         {[1, 2, 3].map((lvl) => (
                           <span
@@ -227,7 +231,7 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
 
                   <div className="rounded-xl bg-[#F4F6F9] p-4 dark:bg-[#1C2029]">
                     <p className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
-                      Pergunta recomendada
+                      {isParents ? 'Pergunta / fala sugerida' : 'Pergunta de auto-orientação'}
                     </p>
                     <p className="mt-1.5 text-[15px] italic leading-relaxed text-[#111318] dark:text-[#F8FAFC]">
                       “{etapa.pergunta_exemplo}”

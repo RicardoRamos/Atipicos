@@ -40,43 +40,43 @@ const MODULE_LOCK_COPY: Record<
   }
 > = {
   explorer: {
-    headline: 'Guia de Perfis e Condução Consultiva',
+    headline: 'Guia de Perfis, Lentes TEA/TDAH e Regulação',
     subtitle:
-      'Acesse a leitura detalhada de cada perfil comportamental, motivadores reais de compra e o roteiro de perguntas ideais para cada etapa da reunião.',
+      'Acesse a leitura detalhada de cada perfil comportamental, adaptações práticas para TEA, TDAH e AuDHD, sinais de sobrecarga e perguntas de acolhimento e direcionamento.',
     highlights: [
-      'Quadrante comportamental interativo com leitura de ritmo e foco de decisão',
-      'Motivadores, estilo de comunicação e sinais observáveis por perfil',
-      'Biblioteca de perguntas extras prontas para levar ao roteiro da reunião',
+      'Quadrante comportamental interativo para os ambientes Pais/Cuidadores e Autoconhecimento',
+      'Lentes específicas de TEA, TDAH e AuDHD com sinais precoces de sobrecarga e regulação',
+      'Biblioteca de frases e perguntas prontas para levar ao seu Roteiro de Direcionamento',
     ],
   },
   matrix: {
     headline: 'Matriz Comparativa de Perfis e Etapas',
     subtitle:
-      'Compare os 4 perfis comportamentais lado a lado para enxergar onde acelerar, onde aprofundar e quais erros evitar em cada fase da venda.',
+      'Compare os 4 perfis comportamentais lado a lado para enxergar onde focar em Sinais, Fricção, Necessidade e Combinado e quais abordagens evitar.',
     highlights: [
-      'Visão panorâmica de intensidade (Alta, Média e Baixa) nas 4 etapas da reunião',
-      'Comparação direta de objetivos e armadilhas por perfil decisor',
-      'Atalho imediato para inspecionar qualquer célula no Guia de Perfis',
+      'Visão panorâmica de intensidade (Alta, Média e Baixa) nas 4 etapas de direcionamento',
+      'Comparação direta de objetivos e gatilhos a evitar em cada perfil comportamental',
+      'Atalho imediato para inspecionar qualquer etapa no Guia de Perfis',
     ],
   },
   diagnostic: {
-    headline: 'Diagnóstico Comportamental ao Vivo',
+    headline: 'Leitura de Sinais Comportamentais',
     subtitle:
-      'Mapeie o perfil do cliente em 6 sinais observáveis com leitura automática dos 2 eixos comportamentais e tratamento transparente de empates.',
+      'Mapeie o padrão comportamental em 6 sinais reais do cotidiano com leitura automática dos 2 eixos e tratamento transparente de perfis mistos.',
     highlights: [
-      '6 sinais objetivos de conversa com resultado parcial já a partir da 3ª resposta',
+      '6 sinais objetivos do dia a dia com leitura parcial já a partir da 3ª resposta',
       'Percentuais exatos nos eixos Ativo × Reflexivo e Tarefas × Pessoas',
-      'Geração imediata de roteiro de reunião calibrado para o perfil identificado',
+      'Geração imediata de Roteiro de Direcionamento calibrado para o perfil identificado',
     ],
   },
   playbook: {
-    headline: 'Roteiro de Reunião, Dicas Inteligentes e PDF',
+    headline: 'Roteiro de Direcionamento, Dicas e PDF A4',
     subtitle:
-      'Prepare e conduza chamadas reais com roteiros salvos na nuvem, adaptação de linguagem por perfil e exportação em PDF A4 formatado.',
+      'Monte planos práticos salvos na nuvem com foco em TEA, TDAH ou AuDHD, dicas de linguagem acolhedora, plano de regulação e exportação em PDF A4.',
     highlights: [
-      'Dicas Inteligentes em cada etapa com trocas práticas de linguagem',
-      'Registro ao vivo de perguntas personalizadas, respostas e anotações do cliente',
-      'Exportação em PDF A4 pronto para imprimir, revisar ou enviar à equipe',
+      'Dicas Inteligentes em cada etapa com trocas práticas de linguagem sem conflito',
+      'Painel de Sinais de Sobrecarga e Regulação visível durante o planejamento',
+      'Exportação em PDF A4 pronto para imprimir, revisar ou alinhar com família e escola',
     ],
   },
 };
@@ -236,7 +236,7 @@ export const LockedModuleView: React.FC<LockedModuleViewProps> = ({
                 <div className="space-y-1">
                   <div className="font-semibold">Solicitação não aprovada</div>
                   <p className="leading-relaxed">
-                    Sua solicitação anterior não foi aprovada pelo administrador. Caso precise de liberação, fale diretamente com o gestor responsável.
+                    Sua solicitação anterior não foi aprovada pelo administrador. Caso precise de liberação, fale diretamente com o responsável pela plataforma.
                   </p>
                 </div>
               </div>
@@ -274,14 +274,14 @@ export const LockedModuleView: React.FC<LockedModuleViewProps> = ({
 
                   <label className="block space-y-1">
                     <span className="block text-xs font-medium text-[#525866] dark:text-[#94A3B8]">
-                      Equipe ou motivo (opcional)
+                      Seu contexto ou motivo (opcional)
                     </span>
                     <input
                       type="text"
                       maxLength={300}
                       value={messageInput}
                       onChange={(e) => setMessageInput(e.target.value)}
-                      placeholder="Ex.: Time comercial B2B"
+                      placeholder="Ex.: Pai/mãe de criança com TEA ou adulto com TDAH"
                       className="w-full rounded-xl border border-[#D8DCE4] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#111318] outline-none transition-colors focus:border-[#111318] focus:bg-white dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#F1F5F9] dark:focus:border-[#94A3B8] dark:focus:bg-[#222836]"
                     />
                   </label>
@@ -334,7 +334,7 @@ export const LockedModuleView: React.FC<LockedModuleViewProps> = ({
               <strong className="font-semibold tabular-nums text-[#111318] dark:text-[#F1F5F9]">
                 {unlockedModules.length}/4 etapa{unlockedModules.length === 1 ? '' : 's'}
               </strong>{' '}
-              liberada{unlockedModules.length === 1 ? '' : 's'}. Para desbloquear esta etapa ou receber o acesso completo, solicite a atualização ao administrador da sua equipe.
+              liberada{unlockedModules.length === 1 ? '' : 's'}. Para desbloquear esta etapa ou receber o acesso completo, solicite a atualização ao administrador da plataforma.
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5">

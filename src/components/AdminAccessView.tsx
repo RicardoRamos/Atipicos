@@ -381,7 +381,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
     const cleanEmail = normalizeEmail(emailInput);
 
     if (!isValidEmailFormat(cleanEmail)) {
-      setFormError('Informe um endereço de e-mail válido (ex.: nome@empresa.com).');
+      setFormError('Informe um endereço de e-mail válido (ex.: nome@gmail.com).');
       return;
     }
 
@@ -728,7 +728,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
             <div className="flex flex-wrap items-center gap-3 pt-0.5">
               <BrandMark brand={{ ...brand, brandName: brandNameDraft.trim() || brand.brandName }} />
               <span className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                {brand.logoDataUrl ? 'Logo personalizado ativo' : 'Ícone padrão de quadrantes'}
+                {brand.logoDataUrl ? 'Logo personalizado ativo' : 'Ícone padrão da Bússola Atípica'}
               </span>
             </div>
           </div>
@@ -815,7 +815,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                   maxLength={128}
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="colaborador@empresa.com"
+                  placeholder="nome@gmail.com"
                   className="w-full rounded-xl border border-[#D8DCE4] bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#111318] outline-none transition-colors focus:border-[#111318] focus:bg-white dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#F1F5F9] dark:focus:border-[#94A3B8] dark:focus:bg-[#222836]"
                 />
               </label>
@@ -880,7 +880,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                   maxLength={300}
                   value={notesInput}
                   onChange={(e) => setNotesInput(e.target.value)}
-                  placeholder="Ex.: Turma 2 · acesso inicial ao Diagnóstico"
+                  placeholder="Ex.: Família / Acompanhamento · acesso inicial à Leitura de Sinais"
                   className="w-full resize-y rounded-xl border border-[#D8DCE4] bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#111318] outline-none transition-colors focus:border-[#111318] focus:bg-white dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#F1F5F9] dark:focus:border-[#94A3B8] dark:focus:bg-[#222836]"
                 />
               </label>

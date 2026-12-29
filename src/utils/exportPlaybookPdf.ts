@@ -1,6 +1,14 @@
 import { jsPDF } from 'jspdf';
-import { DISC_PROFILES } from '../data/discSpinData';
-import { BrandSettings, DEFAULT_BRAND_SETTINGS, SavedPlaybook } from '../types';
+import { getProfiles } from '../data/discSpinData';
+import {
+  AUDIENCE_META,
+  AudienceMode,
+  BrandSettings,
+  DEFAULT_BRAND_SETTINGS,
+  NEURO_LENS_META,
+  NeuroLens,
+  SavedPlaybook,
+} from '../types';
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -8,14 +16,14 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
-function buildSafeSlug(clientName: string): string {
-  const normalized = (clientName || 'roteiro-reuniao')
+function buildSafeSlug(name: string): string {
+  const normalized = (name || 'plano-direcionamento')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return normalized || 'roteiro-reuniao';
+  return normalized || 'plano-direcionamento';
 }
 
 function formatDatePtBr(isoString: string): string {
@@ -27,15 +35,21 @@ function formatDatePtBr(isoString: string): string {
 }
 
 /**
- * Generates and downloads a formatted A4 PDF of the active consultative sales playbook.
+ * Generates and downloads a formatted A4 PDF of the active behavioral guidance & regulation plan.
  */
 export function exportPlaybookToPdf(
   playbook: SavedPlaybook,
   brand: BrandSettings = DEFAULT_BRAND_SETTINGS,
+  audienceMode: AudienceMode = 'parents',
+  neuroLens: NeuroLens = 'geral',
 ): string {
   const brandTitle = brand.brandName.trim() || DEFAULT_BRAND_SETTINGS.brandName;
-  const profile = DISC_PROFILES[playbook.profile];
+  const profile = getProfiles(audienceMode)[playbook.profile];
+  const lensMeta = NEURO_LENS_META[neuroLens];
+  const lensData = profile.lentes[neuroLens];
+  const audienceMeta = AUDIENCE_META[audienceMode];
   const accentRgb = hexToRgb(profile.colors.hexLight);
+  const isParents = audienceMode === 'parents';
 
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -54,7 +68,6 @@ export function exportPlaybookToPdf(
 
   const addNewPage = () => {
     doc.addPage();
-    // Subtle top accent bar on continuation pages
     doc.setFillColor(...accentRgb);
     doc.rect(0, 0, pageWidth, 1.5, 'F');
     y = 18;
@@ -78,121 +91,126 @@ export function exportPlaybookToPdf(
       doc.addImage(brand.logoDataUrl, format, marginX, y - 5.2, 7, 7);
       kickerOffsetX = marginX + 9.5;
     } catch {
-      // Fall back to text-only header if image format cannot be embedded
+      // Fall back to text-only header
     }
   }
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
+  doc.setFontSize(8.2);
   doc.setTextColor(100, 116, 139);
-  doc.text(`${brandTitle.toUpperCase()}  ·  ROTEIRO DE REUNIÃO CONSULTIVA`, kickerOffsetX, y);
+  doc.text(
+    `${brandTitle.toUpperCase()}  ·  ${audienceMeta.shortLabel.toUpperCase()}`,
+    kickerOffsetX,
+    y,
+  );
 
   const completedStages = profile.etapas.filter(
     (et) => playbook.stages[et.codigo]?.checked,
   ).length;
-  const metaRight = `${formatDatePtBr(playbook.updatedAt)}  ·  ${completedStages}/4 etapas concluídas`;
+  const metaRight = `${formatDatePtBr(playbook.updatedAt)}  ·  ${completedStages}/4 etapas`;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
+  doc.setFontSize(8.2);
   doc.text(metaRight, pageWidth - marginX, y, { align: 'right' });
 
   y += 8;
 
-  // Main Title (Client Name)
-  const titleText = playbook.clientName.trim() || 'Reunião de Descoberta';
+  // Main Title
+  const titleText =
+    playbook.clientName.trim() ||
+    (isParents ? 'Plano de Direcionamento e Combinados' : 'Plano de Autoconhecimento e Regulação');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
+  doc.setFontSize(17.5);
   doc.setTextColor(17, 19, 24);
   const titleLines = doc.splitTextToSize(titleText, contentWidth);
   doc.text(titleLines, marginX, y);
   y += titleLines.length * 7;
 
-  if (playbook.company.trim()) {
+  const subParts = [
+    playbook.company.trim(),
+    `Lente: ${lensMeta.label}`,
+  ].filter(Boolean);
+  if (subParts.length > 0) {
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(11);
+    doc.setFontSize(10.5);
     doc.setTextColor(82, 88, 102);
-    const companyLines = doc.splitTextToSize(playbook.company.trim(), contentWidth);
-    doc.text(companyLines, marginX, y);
-    y += companyLines.length * 5.2;
+    const subLines = doc.splitTextToSize(subParts.join('  ·  '), contentWidth);
+    doc.text(subLines, marginX, y);
+    y += subLines.length * 5.2;
   }
 
   y += 3;
 
-  // Behavioral Briefing Box
+  // Behavioral Briefing & NeuroLens Box
   const briefingInnerWidth = contentWidth - 10;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
+  doc.setFontSize(9.2);
   const comoLidarLines = doc.splitTextToSize(
-    `Como conduzir: ${profile.comoLidar}`,
+    `Como direcionar: ${profile.comoLidar}`,
     briefingInnerWidth,
   );
-  const commLines = doc.splitTextToSize(
-    `Comunicação: ${profile.estiloComunicacao}`,
+  const lensLines = doc.splitTextToSize(
+    `Foco (${lensMeta.label}): ${lensData.focoPrincipal} ${lensData.cuidadoEspecifico}`,
     briefingInnerWidth,
   );
-  const motivadoresLines = doc.splitTextToSize(
-    `Motivadores: ${profile.motivadores.join(' · ')}`,
+  const regLines = doc.splitTextToSize(
+    `Regulação na sobrecarga: ${profile.sobrecarga.comoRegularNaHora.join(' | ')}`,
     briefingInnerWidth,
   );
 
   const briefingHeight =
     14 +
-    comoLidarLines.length * 4.4 +
-    commLines.length * 4.4 +
-    motivadoresLines.length * 4.4 +
-    6;
+    comoLidarLines.length * 4.3 +
+    lensLines.length * 4.3 +
+    regLines.length * 4.3 +
+    8;
 
   doc.setFillColor(247, 248, 250);
   doc.setDrawColor(228, 230, 236);
   doc.setLineWidth(0.3);
   doc.roundedRect(marginX, y, contentWidth, briefingHeight, 3, 3, 'FD');
 
-  // Accent bar inside briefing header
   doc.setFillColor(...accentRgb);
   doc.roundedRect(marginX, y, 2.2, briefingHeight, 1, 1, 'F');
 
   let by = y + 7;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11.5);
+  doc.setFontSize(11);
   doc.setTextColor(...accentRgb);
   doc.text(profile.nomeCompleto, marginX + 6, by);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
+  doc.setFontSize(8.2);
   doc.setTextColor(100, 116, 139);
-  doc.text(
-    `${profile.eixo}  ·  Ritmo: ${profile.ritmo_geral}`,
-    marginX + contentWidth - 4,
-    by,
-    { align: 'right' },
-  );
+  doc.text(`${profile.eixo}`, marginX + contentWidth - 4, by, { align: 'right' });
 
   by += 6;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.2);
+  doc.setFontSize(9);
   doc.setTextColor(30, 41, 59);
   doc.text(comoLidarLines, marginX + 6, by);
-  by += comoLidarLines.length * 4.4 + 1.5;
+  by += comoLidarLines.length * 4.3 + 1.8;
 
-  doc.setTextColor(71, 85, 105);
-  doc.text(commLines, marginX + 6, by);
-  by += commLines.length * 4.4 + 1.5;
+  doc.setTextColor(51, 65, 85);
+  doc.text(lensLines, marginX + 6, by);
+  by += lensLines.length * 4.3 + 1.8;
 
-  doc.text(motivadoresLines, marginX + 6, by);
+  doc.setTextColor(14, 138, 88);
+  doc.text(regLines, marginX + 6, by);
 
   y += briefingHeight + 8;
 
   // Section Divider Title
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
+  doc.setFontSize(8.8);
   doc.setTextColor(100, 116, 139);
-  doc.text('ESTRUTURA DE PERGUNTAS CALIBRADA', marginX, y);
+  doc.text('FLUXO DE 4 ETAPAS — ACOLHIMENTO E COMBINADOS', marginX, y);
   y += 2.5;
   doc.setDrawColor(228, 230, 236);
   doc.setLineWidth(0.3);
   doc.line(marginX, y, pageWidth - marginX, y);
   y += 6;
 
-  // Render Each SPIN Stage
+  // Render Each Stage
   profile.etapas.forEach((etapa, stageIdx) => {
     const stageState = playbook.stages[etapa.codigo];
     const customEntries = stageState?.customEntries ?? [];
@@ -202,7 +220,6 @@ export function exportPlaybookToPdf(
     ];
     const notesText = stageState?.notes?.trim() ?? '';
 
-    // Pre-calculate minimum block height for header + objective + first question
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.2);
     const objLines = doc.splitTextToSize(`Objetivo: ${etapa.objetivo}`, contentWidth - 8);
@@ -217,7 +234,6 @@ export function exportPlaybookToPdf(
       doc.setFillColor(17, 19, 24);
       doc.setDrawColor(17, 19, 24);
       doc.roundedRect(marginX, checkboxY, checkboxSize, checkboxSize, 0.7, 0.7, 'FD');
-      // Crisp vector checkmark
       doc.setDrawColor(255, 255, 255);
       doc.setLineWidth(0.5);
       doc.line(marginX + 0.9, checkboxY + 2.0, marginX + 1.6, checkboxY + 2.8);
@@ -234,7 +250,7 @@ export function exportPlaybookToPdf(
     doc.setTextColor(17, 19, 24);
     doc.text(etapa.etapa, marginX + 6, y);
 
-    // Right-aligned Intensity Label + 3 vector bars
+    // Right-aligned Priority Label + 3 vector bars
     const barW = 4.5;
     const barGap = 1.2;
     const totalBarsWidth = barW * 3 + barGap * 2;
@@ -247,7 +263,7 @@ export function exportPlaybookToPdf(
       etapa.nivelNumerico === 3 ? accentRgb[1] : 116,
       etapa.nivelNumerico === 3 ? accentRgb[2] : 139,
     );
-    doc.text(`Intensidade: ${etapa.intensidade}`, barsStartX - 3, y - 0.3, {
+    doc.text(`Prioridade: ${etapa.intensidade}`, barsStartX - 3, y - 0.3, {
       align: 'right',
     });
 
@@ -270,23 +286,23 @@ export function exportPlaybookToPdf(
     doc.text(objLines, marginX + 6, y);
     y += objLines.length * 4.4 + 2.5;
 
-    // Selected Questions
+    // Selected Prompts
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.3);
     doc.setTextColor(100, 116, 139);
-    doc.text('PERGUNTAS PARA A REUNIÃO', marginX + 6, y);
+    doc.text('FALAS / PERGUNTAS SELECIONADAS', marginX + 6, y);
     y += 4.5;
 
     if (combinedQuestions.length === 0 && customEntries.length === 0) {
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(9.2);
       doc.setTextColor(148, 163, 184);
-      doc.text('(Nenhuma pergunta selecionada para esta etapa)', marginX + 6, y);
+      doc.text('(Nenhum item selecionado nesta etapa)', marginX + 6, y);
       y += 5.5;
     } else {
       combinedQuestions.forEach((question) => {
         doc.setFont('helvetica', 'italic');
-        doc.setFontSize(9.6);
+        doc.setFontSize(9.5);
         const qLines = doc.splitTextToSize(`"${question}"`, contentWidth - 12);
         ensureSpace(qLines.length * 4.6 + 2.5);
 
@@ -299,26 +315,26 @@ export function exportPlaybookToPdf(
       });
     }
 
-    // Custom Q&A Entries registered during preparation/meeting
+    // Custom Entries
     if (customEntries.length > 0) {
       y += 1.5;
       ensureSpace(12);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.2);
       doc.setTextColor(100, 116, 139);
-      doc.text('PERGUNTAS E RESPOSTAS REGISTRADAS', marginX + 6, y);
+      doc.text('COMBINADOS E OBSERVAÇÕES REGISTRADAS', marginX + 6, y);
       y += 4;
 
       customEntries.forEach((entry) => {
         doc.setFont('helvetica', 'italic');
         doc.setFontSize(9.3);
         const qLines = entry.question.trim()
-          ? doc.splitTextToSize(`P: "${entry.question.trim()}"`, contentWidth - 14)
+          ? doc.splitTextToSize(`Fala/Combinado: "${entry.question.trim()}"`, contentWidth - 14)
           : [];
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9);
         const aLines = entry.answer.trim()
-          ? doc.splitTextToSize(`R: ${entry.answer.trim()}`, contentWidth - 14)
+          ? doc.splitTextToSize(`Observação: ${entry.answer.trim()}`, contentWidth - 14)
           : [];
 
         const entryH =
@@ -355,7 +371,7 @@ export function exportPlaybookToPdf(
 
     y += 1.5;
 
-    // Meeting Notes (render saved notes, or clean blank writing lines for print)
+    // Stage Notes
     if (notesText) {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
@@ -371,7 +387,7 @@ export function exportPlaybookToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(100, 116, 139);
-      doc.text('ANOTAÇÕES DA REUNIÃO', marginX + 9.5, y + 4.8);
+      doc.text('ANOTAÇÕES DA ETAPA', marginX + 9.5, y + 4.8);
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
@@ -384,7 +400,7 @@ export function exportPlaybookToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(148, 163, 184);
-      doc.text('ANOTAÇÕES DA REUNIÃO', marginX + 6, y + 2);
+      doc.text('ANOTAÇÕES DA ETAPA', marginX + 6, y + 2);
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.25);
       doc.line(marginX + 6, y + 7.5, pageWidth - marginX, y + 7.5);
@@ -408,7 +424,6 @@ export function exportPlaybookToPdf(
 
     y += pitfallHeight + 6;
 
-    // Subtle divider between stages
     if (stageIdx < profile.etapas.length - 1) {
       if (y < bottomLimit - 8) {
         doc.setDrawColor(235, 237, 242);
@@ -419,7 +434,7 @@ export function exportPlaybookToPdf(
     }
   });
 
-  // Footer with Page Numbers on All Pages
+  // Footer with Page Numbers & Ethical Notice
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p += 1) {
     doc.setPage(p);
@@ -428,15 +443,19 @@ export function exportPlaybookToPdf(
     doc.line(marginX, pageHeight - 14, pageWidth - marginX, pageHeight - 14);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
+    doc.setFontSize(7.8);
     doc.setTextColor(148, 163, 184);
-    doc.text(`${brandTitle} — Guia Tático de Vendas Consultivas`, marginX, pageHeight - 9.5);
+    doc.text(
+      `${brandTitle} · Ferramenta educativa de apoio comportamental (não substitui avaliação clínica)`,
+      marginX,
+      pageHeight - 9.5,
+    );
     doc.text(`Página ${p} de ${totalPages}`, pageWidth - marginX, pageHeight - 9.5, {
       align: 'right',
     });
   }
 
-  const filename = `${buildSafeSlug(playbook.clientName)}-${playbook.profile}.pdf`;
+  const filename = `${buildSafeSlug(playbook.clientName)}-${playbook.profile}-${neuroLens}.pdf`;
   doc.save(filename);
   return filename;
 }

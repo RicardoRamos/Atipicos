@@ -1,5 +1,9 @@
-import { DIAGNOSTIC_QUESTIONS, DISC_ORDER } from '../data/discSpinData';
-import { DiagnosticAnalysis, DiscKey } from '../types';
+import {
+  DIAGNOSTIC_QUESTIONS,
+  DISC_ORDER,
+  getDiagnosticQuestions,
+} from '../data/discSpinData';
+import { AudienceMode, DiagnosticAnalysis, DiscKey } from '../types';
 
 /**
  * Largest-remainder (Hamilton) rounding so integer percentages always sum to 100
@@ -44,8 +48,8 @@ export function computeExactPercentages(
 }
 
 /**
- * Sanitize stored diagnostic answers against the current question/option catalog
- * so stale or corrupted localStorage entries never skew scoring.
+ * Sanitize stored diagnostic answers against the question/option catalog
+ * (question and option IDs q1..q6 / q1_d..q6_c are consistent across audiences).
  */
 export function sanitizeDiagnosticAnswers(
   raw: unknown,
@@ -68,17 +72,19 @@ export function sanitizeDiagnosticAnswers(
 }
 
 /**
- * Computes mathematically consistent DISC diagnostic totals, exact percentages,
+ * Computes mathematically consistent DISC behavioral reading totals, exact percentages,
  * 2D quadrant coordinates derived directly from the DISC totals, and tie states.
  */
 export function evaluateDiagnostic(
   answers: Record<string, string>,
   preferredTieProfile: DiscKey | null = null,
+  audience: AudienceMode = 'parents',
 ): DiagnosticAnalysis {
+  const questions = getDiagnosticQuestions(audience);
   const totals: Record<DiscKey, number> = { D: 0, I: 0, S: 0, C: 0 };
   let count = 0;
 
-  DIAGNOSTIC_QUESTIONS.forEach((q) => {
+  questions.forEach((q) => {
     const selectedId = answers[q.id];
     if (!selectedId) return;
     const opt = q.opcoes.find((o) => o.id === selectedId);
@@ -95,7 +101,7 @@ export function evaluateDiagnostic(
   if (count === 0 || totalPoints <= 0) {
     return {
       count: 0,
-      totalQuestions: DIAGNOSTIC_QUESTIONS.length,
+      totalQuestions: questions.length,
       isComplete: false,
       totals,
       percentages,
@@ -119,8 +125,6 @@ export function evaluateDiagnostic(
   const tiedProfiles = DISC_ORDER.filter((k) => totals[k] === maxScore);
   const isTie = tiedProfiles.length > 1;
 
-  // Derive 2D axis coordinates directly from DISC scores so plotted marker
-  // and diagnosed quadrant are always 100% consistent.
   // X: negative = Tarefas (D + C), positive = Pessoas (I + S)
   // Y: negative = Ativo (D + I), positive = Reflexivo (C + S)
   const tarefasScore = totals.D + totals.C;
@@ -155,15 +159,14 @@ export function evaluateDiagnostic(
 
   const isPureProfile = remainingCandidates.length === 0;
 
-  // Detect balanced opposite pairs (D vs S or I vs C) that pull the axis marker toward center
   const hasOppositeSignals =
     (totals.D > 0 && totals.S > 0 && Math.abs(totals.D - totals.S) <= 1 && (totals.D === maxScore || totals.S === maxScore)) ||
     (totals.I > 0 && totals.C > 0 && Math.abs(totals.I - totals.C) <= 1 && (totals.I === maxScore || totals.C === maxScore));
 
   return {
     count,
-    totalQuestions: DIAGNOSTIC_QUESTIONS.length,
-    isComplete: count === DIAGNOSTIC_QUESTIONS.length,
+    totalQuestions: questions.length,
+    isComplete: count === questions.length,
     totals,
     percentages,
     primary,

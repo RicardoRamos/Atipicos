@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, LogIn, LogOut, Moon, Sun } from 'lucide-react';
+import { Compass, Lock, LogIn, LogOut, Moon, Sun, Users } from 'lucide-react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { DISC_PROFILES } from './data/discSpinData';
+import { getProfiles } from './data/discSpinData';
 import { auth, BOOTSTRAP_ADMIN_EMAIL, googleProvider } from './firebase';
 import {
   createUserPlaybook,
@@ -20,10 +20,13 @@ import {
   ALL_APP_MODULES,
   AppModuleKey,
   AppView,
+  AUDIENCE_META,
+  AudienceMode,
   AuthorizedUserRecord,
   BrandSettings,
   DEFAULT_BRAND_SETTINGS,
   DiscKey,
+  NeuroLens,
   SavedPlaybook,
   SpinCode,
 } from './types';
@@ -39,14 +42,17 @@ import { BrandMark, DEFAULT_FAVICON_URL } from './components/BrandMark';
 
 const STORAGE_KEY_THEME = 'atipicos_disc_spin_theme_v1';
 const STORAGE_KEY_BRAND = 'atipicos_app_brand_settings_v1';
+const STORAGE_KEY_AUDIENCE = 'atipicos_audience_mode_v1';
+const STORAGE_KEY_LENS = 'atipicos_neuro_lens_v1';
 const TASTING_MODULE: AppModuleKey = 'diagnostic';
 
 function createDefaultPlaybook(
   profile: DiscKey = 'D',
   index = 1,
   contextNote?: string,
+  audienceMode: AudienceMode = 'parents',
 ): SavedPlaybook {
-  const data = DISC_PROFILES[profile];
+  const data = getProfiles(audienceMode)[profile];
   const stages = {} as SavedPlaybook['stages'];
   data.etapas.forEach((et) => {
     stages[et.codigo] = {
@@ -58,13 +64,16 @@ function createDefaultPlaybook(
     };
   });
 
+  const defaultBaseTitle =
+    audienceMode === 'parents'
+      ? `Plano de Direcionamento #${index}`
+      : `Meu Plano de Regulação #${index}`;
+
   return {
     id: `pb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     clientName: contextNote
-      ? `Diagnóstico · ${data.nomeCurto} #${index}`
-      : index === 1
-        ? 'Reunião de Descoberta #1'
-        : `Novo Cliente #${index}`,
+      ? `Leitura · ${data.nomeCurto} #${index}`
+      : defaultBaseTitle,
     company: '',
     profile,
     updatedAt: new Date().toISOString(),
@@ -88,11 +97,14 @@ function loadInitialBrand(): BrandSettings {
     const raw = window.localStorage.getItem(STORAGE_KEY_BRAND);
     if (!raw) return DEFAULT_BRAND_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<BrandSettings>;
+    const rawName =
+      typeof parsed.brandName === 'string' ? parsed.brandName.trim() : '';
+    const migratedName =
+      rawName.length > 0 && rawName.toLowerCase() !== 'hub consultivo'
+        ? rawName
+        : DEFAULT_BRAND_SETTINGS.brandName;
     return {
-      brandName:
-        typeof parsed.brandName === 'string' && parsed.brandName.trim().length > 0
-          ? parsed.brandName.trim()
-          : DEFAULT_BRAND_SETTINGS.brandName,
+      brandName: migratedName,
       logoDataUrl:
         typeof parsed.logoDataUrl === 'string' && parsed.logoDataUrl.startsWith('data:image/')
           ? parsed.logoDataUrl
@@ -103,17 +115,41 @@ function loadInitialBrand(): BrandSettings {
   }
 }
 
+function loadInitialAudience(): AudienceMode {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY_AUDIENCE);
+    if (saved === 'self' || saved === 'parents') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'parents';
+}
+
+function loadInitialNeuroLens(): NeuroLens {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY_LENS);
+    if (saved === 'geral' || saved === 'tea' || saved === 'tdah' || saved === 'audhd') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'geral';
+}
+
 const BASE_NAV_ITEMS: Array<{ id: AppModuleKey; label: string }> = [
   { id: 'explorer', label: 'Guia de Perfis' },
   { id: 'matrix', label: 'Matriz Comparativa' },
-  { id: 'diagnostic', label: 'Diagnóstico' },
+  { id: 'diagnostic', label: 'Leitura de Sinais' },
   { id: 'playbook', label: 'Roteiro' },
 ];
 
 export default function App() {
-  // Theme & Brand state
+  // Theme, Brand, Environment & Neurodivergence Lens state
   const [isDark, setIsDark] = useState<boolean>(loadInitialDark);
   const [brand, setBrand] = useState<BrandSettings>(loadInitialBrand);
+  const [audienceMode, setAudienceMode] = useState<AudienceMode>(loadInitialAudience);
+  const [neuroLens, setNeuroLens] = useState<NeuroLens>(loadInitialNeuroLens);
 
   // Firebase Authentication & Authorization state
   const [authReady, setAuthReady] = useState<boolean>(false);
@@ -133,7 +169,7 @@ export default function App() {
   const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
 
   const [playbooks, setPlaybooks] = useState<SavedPlaybook[]>(() => [
-    createDefaultPlaybook('D', 1),
+    createDefaultPlaybook('D', 1, undefined, loadInitialAudience()),
   ]);
   const [activePlaybookId, setActivePlaybookId] = useState<string>(
     () => playbooks[0]?.id ?? '',
@@ -187,7 +223,7 @@ export default function App() {
   // Brand persistence, browser tab title & dynamic favicon sync
   useEffect(() => {
     const label = brand.brandName.trim() || DEFAULT_BRAND_SETTINGS.brandName;
-    document.title = `${label} — Guia Tático de Vendas Consultivas`;
+    document.title = `${label} — Leitura Comportamental e Direcionamento (TEA e TDAH)`;
 
     let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (!iconLink) {
@@ -209,6 +245,23 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [brand]);
+
+  // Persist active environment (Pais e Cuidadores | Autoconhecimento Atípico) & NeuroLens
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_AUDIENCE, audienceMode);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [audienceMode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_LENS, neuroLens);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [neuroLens]);
 
   // Cleanup timers on unmount
   useEffect(() => {
@@ -373,7 +426,7 @@ export default function App() {
           setPlaybooks(cloudPlaybooks);
           setActivePlaybookId(cloudPlaybooks[0].id);
         } else {
-          const initialPb = createDefaultPlaybook('D', 1);
+          const initialPb = createDefaultPlaybook('D', 1, undefined, audienceMode);
           setPlaybooks([initialPb]);
           setActivePlaybookId(initialPb.id);
           await createUserPlaybook(user.uid, initialPb);
@@ -500,7 +553,7 @@ export default function App() {
       setView('explorer');
       setViewingLanding(false);
       setTastingActive(false);
-      setPlaybooks([createDefaultPlaybook('D', 1)]);
+      setPlaybooks([createDefaultPlaybook('D', 1, undefined, audienceMode)]);
       setDiagnosticState({ answers: {}, preferredTieProfile: null });
     } catch {
       showFeedback('Não foi possível encerrar a sessão. Tente novamente.');
@@ -566,12 +619,15 @@ export default function App() {
       targetProfile,
       playbooks.length + 1,
       contextNote,
+      audienceMode,
     );
     setPlaybooks((prev) => [nextPb, ...prev]);
     setActivePlaybookId(nextPb.id);
     setSelectedProfile(targetProfile);
     setView('playbook');
-    showFeedback(`Novo roteiro criado para ${DISC_PROFILES[targetProfile].nomeCompleto}.`);
+    showFeedback(
+      `Novo roteiro criado para ${getProfiles(audienceMode)[targetProfile].nomeCompleto}.`,
+    );
 
     if (user && isAuthorized) {
       void createUserPlaybook(user.uid, nextPb).catch(() => {
@@ -614,7 +670,7 @@ export default function App() {
 
     const remaining = playbooks.filter((pb) => pb.id !== id);
     if (remaining.length === 0) {
-      const fresh = createDefaultPlaybook(selectedProfile, 1);
+      const fresh = createDefaultPlaybook(selectedProfile, 1, undefined, audienceMode);
       setPlaybooks([fresh]);
       setActivePlaybookId(fresh.id);
       if (user && isAuthorized) {
@@ -729,10 +785,19 @@ export default function App() {
     setView('explorer');
   };
 
-  const handleStartFreeTasting = () => {
+  const handleStartFreeTasting = (mode?: AudienceMode) => {
+    if (mode) {
+      setAudienceMode(mode);
+    }
     setTastingActive(true);
     setViewingLanding(false);
     setView(TASTING_MODULE);
+  };
+
+  const handleSwitchAudienceInWorkspace = (nextMode: AudienceMode) => {
+    if (nextMode === audienceMode) return;
+    setAudienceMode(nextMode);
+    showFeedback(`Ambiente alterado para ${AUDIENCE_META[nextMode].label}.`);
   };
 
   // 1. Initial authentication / allowlist verification loading screen
@@ -754,6 +819,8 @@ export default function App() {
     return (
       <LandingView
         brand={brand}
+        audienceMode={audienceMode}
+        onSelectAudienceMode={setAudienceMode}
         isDark={isDark}
         onToggleDark={() => setIsDark((d) => !d)}
         onSignIn={handleSignIn}
@@ -761,7 +828,10 @@ export default function App() {
         isSigningIn={isSigningIn}
         authError={authError}
         isAuthorizedSession={Boolean(user && isAuthorized)}
-        onEnterApp={() => setViewingLanding(false)}
+        onEnterApp={(mode) => {
+          if (mode) setAudienceMode(mode);
+          setViewingLanding(false);
+        }}
       />
     );
   }
@@ -914,7 +984,53 @@ export default function App() {
       </header>
 
       {/* Main Content Container */}
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        {/* Separated Dual-Environment Bar (shown across all learning/guidance views) */}
+        {view !== 'admin' && (
+          <div className="mb-7 flex flex-col justify-between gap-3 rounded-2xl border border-[#E4E6EC] bg-white px-4 py-3 dark:border-[#242933] dark:bg-[#15181E] sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                Ambiente ativo:
+              </span>
+              <div
+                role="tablist"
+                aria-label="Selecionar ambiente da plataforma"
+                className="inline-flex rounded-xl border border-[#DCE1EA] bg-[#F4F6F9] p-0.5 dark:border-[#2A303E] dark:bg-[#1B1F28]"
+              >
+                {(['parents', 'self'] as AudienceMode[]).map((mode) => {
+                  const active = audienceMode === mode;
+                  const meta = AUDIENCE_META[mode];
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => handleSwitchAudienceInWorkspace(mode)}
+                      className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                        active
+                          ? 'bg-[#111318] text-white dark:bg-[#F1F5F9] dark:text-[#111318]'
+                          : 'text-[#525866] hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white'
+                      }`}
+                    >
+                      {mode === 'parents' ? (
+                        <Users className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <Compass className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span>{meta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+              {AUDIENCE_META[audienceMode].tagline}
+            </p>
+          </div>
+        )}
+
         {lockedModuleKey ? (
           <LockedModuleView
             moduleKey={lockedModuleKey}
@@ -933,6 +1049,9 @@ export default function App() {
           <>
             {view === 'explorer' && isStageUnlockedInWorkspace('explorer') && (
               <ExplorerView
+                audienceMode={audienceMode}
+                neuroLens={neuroLens}
+                onSelectNeuroLens={setNeuroLens}
                 selectedProfile={selectedProfile}
                 onSelectProfile={setSelectedProfile}
                 activeStepIdx={activeStepIdx}
@@ -946,6 +1065,7 @@ export default function App() {
 
             {view === 'matrix' && isStageUnlockedInWorkspace('matrix') && (
               <MatrixView
+                audienceMode={audienceMode}
                 selectedProfile={selectedProfile}
                 onInspectProfile={handleInspectFromMatrix}
               />
@@ -953,6 +1073,7 @@ export default function App() {
 
             {view === 'diagnostic' && isStageUnlockedInWorkspace('diagnostic') && (
               <DiagnosticView
+                audienceMode={audienceMode}
                 isDark={isDark}
                 answers={diagnosticState.answers}
                 preferredTieProfile={diagnosticState.preferredTieProfile}
@@ -974,6 +1095,9 @@ export default function App() {
                 </div>
               ) : (
                 <PlaybookView
+                  audienceMode={audienceMode}
+                  neuroLens={neuroLens}
+                  onSelectNeuroLens={setNeuroLens}
                   brand={brand}
                   playbooks={playbooks}
                   activePlaybookId={activePlaybookId}
@@ -1042,7 +1166,7 @@ export default function App() {
                   Modo degustação
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>Diagnóstico aberto (1/4 etapas)</span>
+                <span>Leitura de Sinais aberta (1/4 etapas)</span>
               </>
             )}
             <span aria-hidden="true">·</span>

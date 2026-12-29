@@ -2,89 +2,127 @@ import React, { useState } from 'react';
 import {
   ArrowDown,
   ArrowRight,
+  Compass,
+  Info,
   Lock,
   LogIn,
   Moon,
   ShieldCheck,
   Sun,
+  Users,
 } from 'lucide-react';
-import { DISC_ORDER, DISC_PROFILES } from '../data/discSpinData';
-import { BrandSettings, DiscKey } from '../types';
+import { DISC_ORDER, getProfiles } from '../data/discSpinData';
+import { AUDIENCE_META, AudienceMode, BrandSettings, DiscKey } from '../types';
 import { BrandMark } from './BrandMark';
 import { DiscQuadrantSvg } from './DiscQuadrantSvg';
 
 interface LandingViewProps {
   brand: BrandSettings;
+  audienceMode: AudienceMode;
+  onSelectAudienceMode: (mode: AudienceMode) => void;
   isDark: boolean;
   onToggleDark: () => void;
   onSignIn: () => Promise<void>;
-  onTryFreeTasting: () => void;
+  onTryFreeTasting: (mode?: AudienceMode) => void;
   isSigningIn: boolean;
   authError: string | null;
   isAuthorizedSession?: boolean;
-  onEnterApp?: () => void;
+  onEnterApp?: (mode?: AudienceMode) => void;
 }
 
-const DIAGNOSTIC_WORKFLOW = [
-  {
-    num: '01',
-    title: 'Observe 6 sinais reais na conversa',
-    summary:
-      'Avalie como o cliente abre a reunião, que pergunta faz primeiro, como decide, o que o incomoda, seu ritmo de fala e seu critério de avanço.',
-    detail:
-      'Não é preciso adivinhar tudo de imediato: com 3 observações já aparece uma leitura parcial e você pode desmarcar ou ajustar qualquer sinal a qualquer momento.',
-  },
-  {
-    num: '02',
-    title: 'Leia a posição nos 2 eixos comportamentais',
-    summary:
-      'Cada resposta posiciona o cliente nos eixos Ativo × Reflexivo (ritmo e velocidade de decisão) e Tarefas × Pessoas (foco em metas/dados ou relacionamento/equipe).',
-    detail:
-      'O sistema calcula percentuais exatos que somam 100%, destaca empates técnicos quando ocorrem e permite escolher qual tendência priorizar.',
-  },
-  {
-    num: '03',
-    title: 'Gere o roteiro de reunião já calibrado',
-    summary:
-      'Com um clique, o diagnóstico cria um roteiro de reunião com a intensidade recomendada para Situação, Problema, Implicação e Necessidade de Solução.',
-    detail:
-      'Durante a chamada, use Dicas Inteligentes de linguagem, registre perguntas e respostas personalizadas e exporte o resumo em PDF formatado.',
-  },
-];
+const WORKFLOW_BY_AUDIENCE: Record<
+  AudienceMode,
+  Array<{ num: string; title: string; summary: string; detail: string }>
+> = {
+  parents: [
+    {
+      num: '01',
+      title: 'Observe 6 sinais reais do cotidiano',
+      summary:
+        'Mapeie como a criança ou jovem reage a transições de rotina, frustrações, instruções, conversas difíceis, ritmo de energia e momentos de sobrecarga.',
+      detail:
+        'Não é preciso ter certeza absoluta de primeira: a partir de 3 sinais já aparece uma leitura parcial, e você pode ajustar qualquer escolha a qualquer momento.',
+    },
+    {
+      num: '02',
+      title: 'Combine perfil comportamental + lente TEA / TDAH / AuDHD',
+      summary:
+        'Cada resposta posiciona a pessoa nos eixos Ativo × Reflexivo (ritmo de resposta) e Tarefas × Pessoas (foco principal), cruzados com orientações específicas para TEA, TDAH ou AuDHD.',
+      detail:
+        'O sistema exibe percentuais que somam 100%, aponta empates quando existem e mostra sinais precoces de sobrecarga e como regular antes da crise.',
+    },
+    {
+      num: '03',
+      title: 'Gere um roteiro de direcionamento pronto em PDF',
+      summary:
+        'Com um clique, monte um guia prático dividido em Sinais, Fricção, Necessidade e Combinado, com frases prontas, dicas de linguagem e plano de regulação.',
+      detail:
+        'Ideal para alinhar família, cuidadores e escola com a mesma linguagem previsível — tudo salvo na nuvem e exportável em PDF A4.',
+    },
+  ],
+  self: [
+    {
+      num: '01',
+      title: 'Observe 6 sinais do seu próprio ritmo',
+      summary:
+        'Reconheça como você inicia tarefas, reage a mudanças de plano, lida com imprevistos, recarrega bateria social e percebe quando está chegando no limite.',
+      detail:
+        'Sem rótulos engessados: a partir de 3 observações já surge uma leitura inicial que você pode revisar sempre que sua fase ou contexto mudar.',
+    },
+    {
+      num: '02',
+      title: 'Entenda seus eixos + lente TEA / TDAH / AuDHD',
+      summary:
+        'Veja sua posição nos eixos Ativo × Reflexivo e Tarefas × Pessoas, junto com ajustes práticos para funcionamento autista, TDAH ou perfil combinado (AuDHD).',
+      detail:
+        'Mapeie seus sinais precoces de sobrecarga, estratégias de autorregulação imediata e o que evitar quando a energia executiva cai.',
+    },
+    {
+      num: '03',
+      title: 'Monte seu plano pessoal de regulação e acordos',
+      summary:
+        'Transforme a leitura em um roteiro prático de Sinais, Fricção, Necessidade e Combinado para organizar sua rotina, pedir adaptações e evitar exaustão.',
+      detail:
+        'Salve planos separados por contexto (casa, trabalho, estudos) na nuvem e exporte em PDF A4 sempre que quiser consultar ou compartilhar.',
+    },
+  ],
+};
 
 const CORE_CAPABILITIES = [
   {
     num: '01',
-    title: 'Diagnóstico Comportamental ao Vivo',
+    title: 'Leitura de Sinais Comportamentais',
     description:
-      'Questionário objetivo de 6 sinais observáveis com mapeamento instantâneo no quadrante comportamental, leitura de eixos e detecção transparente de empates.',
+      'Questionário prático com 6 cenários reais do dia a dia, mapeamento instantâneo nos 2 eixos comportamentais e leitura transparente de perfis mistos.',
     span: 'lg:col-span-7',
   },
   {
     num: '02',
-    title: 'Guia de Perfis e Condução',
+    title: 'Guia de Perfis + Lentes TEA, TDAH e AuDHD',
     description:
-      'Estude motivadores, estilo de comunicação e o fluxo completo de descoberta com variações de perguntas prontas para cada perfil.',
+      'Consulte motivadores, estilo de comunicação, adaptações específicas por lente neurodivergente e sinais de sobrecarga com ações rápidas de regulação.',
     span: 'lg:col-span-5',
   },
   {
     num: '03',
-    title: 'Matriz Comparativa por Etapa',
+    title: 'Matriz Comparativa S · P · I · N',
     description:
-      'Compare lado a lado onde concentrar energia em Situação, Problema, Implicação e Solução conforme o perfil do decisor e quais erros evitar em cada fase.',
+      'Compare lado a lado o peso de Sinais, Fricção, Necessidade e Combinado em cada perfil e veja quais abordagens evitar para não escalar crises.',
     span: 'lg:col-span-5',
   },
   {
     num: '04',
-    title: 'Roteiro de Reunião com Dicas Inteligentes e PDF',
+    title: 'Roteiro de Direcionamento com Dicas e PDF A4',
     description:
-      'Monte roteiros por cliente salvos na nuvem, consulte trocas práticas de linguagem em cada etapa, registre perguntas e respostas ao vivo e exporte em A4.',
+      'Crie planos salvos na nuvem por pessoa ou contexto, use Dicas Inteligentes com trocas de linguagem acolhedoras, registre acordos e baixe em PDF.',
     span: 'lg:col-span-7',
   },
 ];
 
 export const LandingView: React.FC<LandingViewProps> = ({
   brand,
+  audienceMode,
+  onSelectAudienceMode,
   isDark,
   onToggleDark,
   onSignIn,
@@ -95,14 +133,25 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onEnterApp,
 }) => {
   const [previewProfile, setPreviewProfile] = useState<DiscKey>('D');
-  const activeProfile = DISC_PROFILES[previewProfile];
+  const profiles = getProfiles(audienceMode);
+  const activeProfile = profiles[previewProfile];
+  const workflowSteps = WORKFLOW_BY_AUDIENCE[audienceMode];
+  const isParents = audienceMode === 'parents';
 
-  const handlePrimaryAction = () => {
+  const handlePrimaryAction = (targetMode?: AudienceMode) => {
+    const modeToUse = targetMode ?? audienceMode;
+    onSelectAudienceMode(modeToUse);
     if (isAuthorizedSession && onEnterApp) {
-      onEnterApp();
+      onEnterApp(modeToUse);
       return;
     }
     void onSignIn();
+  };
+
+  const handleTasting = (targetMode?: AudienceMode) => {
+    const modeToUse = targetMode ?? audienceMode;
+    onSelectAudienceMode(modeToUse);
+    onTryFreeTasting(modeToUse);
   };
 
   return (
@@ -124,16 +173,16 @@ export const LandingView: React.FC<LandingViewProps> = ({
             className="hidden items-center gap-6 md:flex"
           >
             <a
-              href="#para-que-serve"
+              href="#ambientes"
               className="py-1 text-sm font-medium text-[#525866] transition-colors hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white whitespace-nowrap shrink-0"
             >
-              Para que serve
+              Dois ambientes
             </a>
             <a
-              href="#como-diagnosticar"
+              href="#como-funciona"
               className="py-1 text-sm font-medium text-[#525866] transition-colors hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white whitespace-nowrap shrink-0"
             >
-              Como diagnosticar
+              Como funciona
             </a>
             <a
               href="#recursos"
@@ -154,7 +203,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <button
               type="button"
               disabled={isSigningIn}
-              onClick={handlePrimaryAction}
+              onClick={() => handlePrimaryAction()}
               className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-lg bg-[#111318] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#272B36] disabled:opacity-60 dark:bg-[#F1F5F9] dark:text-[#111318] dark:hover:bg-white whitespace-nowrap shrink-0"
             >
               {isAuthorizedSession ? (
@@ -174,22 +223,67 @@ export const LandingView: React.FC<LandingViewProps> = ({
       </header>
 
       <main id="inicio" className="mx-auto w-full max-w-[1200px] flex-1 px-4 sm:px-6">
-        {/* Hero Section: Proposition + Live Interactive DISC Preview */}
+        {/* Hero Section: Proposition + Live Interactive Behavioral Preview */}
         <section className="grid grid-cols-1 items-stretch gap-10 py-12 sm:py-16 lg:grid-cols-12 lg:py-20">
-          <div className="flex flex-col justify-between gap-8 lg:col-span-6">
+          <div className="flex flex-col justify-between gap-7 lg:col-span-6">
             <div className="space-y-5">
               <p className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
-                Guia Tático de Vendas Consultivas · Acesso restrito a usuários autorizados
+                Leitura Comportamental e Direcionamento · TEA, TDAH e AuDHD
               </p>
               <h1
                 className="font-semibold tracking-tight text-[#111318] dark:text-[#F8FAFC] [text-wrap:balance]"
-                style={{ fontSize: 'clamp(2.15rem, 4vw, 3.25rem)', lineHeight: 1.12 }}
+                style={{ fontSize: 'clamp(2.1rem, 3.8vw, 3.15rem)', lineHeight: 1.12 }}
               >
-                Identifique o perfil do cliente e conduza reuniões sob medida.
+                Entenda o comportamento atípico e direcione com clareza e acolhimento.
               </h1>
               <p className="max-w-xl text-base leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-                Uma ferramenta prática para equipes comerciais lerem o estilo de decisão de cada prospect em poucos minutos, calibrarem a intensidade das perguntas de Situação, Problema, Implicação e Solução e prepararem roteiros prontos para a chamada.
+                Uma base prática de leitura comportamental em dois ambientes separados — um para <strong>pais, cuidadores e educadores</strong> e outro para <strong>pessoas atípicas</strong> — unindo perfis de ritmo, lentes de TEA/TDAH/AuDHD, manejo de sobrecarga e combinados que funcionam na rotina real.
               </p>
+            </div>
+
+            {/* Dual Environment Quick Selector right in Hero */}
+            <div className="space-y-2.5">
+              <div className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                Escolha seu ambiente para explorar:
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {(['parents', 'self'] as AudienceMode[]).map((mode) => {
+                  const meta = AUDIENCE_META[mode];
+                  const active = audienceMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => onSelectAudienceMode(mode)}
+                      className={`flex flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${
+                        active
+                          ? 'border-[#111318] bg-[#111318] text-white dark:border-[#F1F5F9] dark:bg-[#F1F5F9] dark:text-[#111318]'
+                          : 'border-[#DCE1EA] bg-white text-[#111318] hover:border-[#94A3B8] dark:border-[#242933] dark:bg-[#15181E] dark:text-[#F1F5F9] dark:hover:border-[#3E4758]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 text-xs font-semibold">
+                        {mode === 'parents' ? (
+                          <Users className="h-3.5 w-3.5" />
+                        ) : (
+                          <Compass className="h-3.5 w-3.5" />
+                        )}
+                        {meta.label}
+                      </span>
+                      <span
+                        className={`text-[11px] leading-snug ${
+                          active
+                            ? 'text-white/80 dark:text-[#111318]/75'
+                            : 'text-[#64748B] dark:text-[#94A3B8]'
+                        }`}
+                      >
+                        {mode === 'parents'
+                          ? 'Apoiar crianças, jovens e familiares'
+                          : 'Entender seu próprio ritmo e limites'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="space-y-4">
@@ -197,12 +291,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <button
                   type="button"
                   disabled={isSigningIn}
-                  onClick={handlePrimaryAction}
+                  onClick={() => handlePrimaryAction()}
                   className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#111318] px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#272B36] disabled:opacity-60 dark:bg-[#F1F5F9] dark:text-[#111318] dark:hover:bg-white whitespace-nowrap shrink-0"
                 >
                   {isAuthorizedSession ? (
                     <>
-                      Ir para o painel
+                      Entrar em {AUDIENCE_META[audienceMode].shortLabel}
                       <ArrowRight className="h-4 w-4" />
                     </>
                   ) : (
@@ -215,18 +309,18 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 {!isAuthorizedSession && (
                   <button
                     type="button"
-                    onClick={onTryFreeTasting}
+                    onClick={() => handleTasting()}
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#D8DCE4] bg-white px-5 py-2.5 text-sm font-medium text-[#111318] transition-colors hover:bg-[#F1F3F6] dark:border-[#2E3442] dark:bg-[#15181E] dark:text-[#E2E8F0] dark:hover:bg-[#1E232E] whitespace-nowrap shrink-0"
                   >
-                    Testar diagnóstico grátis
+                    Testar leitura de sinais grátis
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 )}
                 <a
-                  href="#como-diagnosticar"
+                  href="#como-funciona"
                   className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-medium text-[#525866] underline decoration-[#94A3B8]/60 underline-offset-4 transition-colors hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white whitespace-nowrap"
                 >
-                  Como funciona o diagnóstico
+                  Como funciona
                   <ArrowDown className="h-3.5 w-3.5" />
                 </a>
               </div>
@@ -240,12 +334,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center gap-3 pt-2 font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
-                <span>4 perfis comportamentais</span>
+              <div className="flex flex-wrap items-center gap-3 pt-1 font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
+                <span>2 ambientes dedicados</span>
                 <span aria-hidden="true">·</span>
-                <span>6 sinais de diagnóstico</span>
+                <span>Lentes TEA, TDAH e AuDHD</span>
                 <span aria-hidden="true">·</span>
-                <span>Roteiros salvos por conta</span>
+                <span>Sinais de sobrecarga e regulação</span>
               </div>
             </div>
           </div>
@@ -255,10 +349,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <div className="flex items-baseline justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#111318] dark:text-[#F1F5F9]">
-                  Experimente o quadrante comportamental
+                  Experimente a bússola comportamental
                 </h2>
                 <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
-                  Clique em qualquer quadrante para ver como a abordagem muda
+                  Prévia no ambiente <strong>{AUDIENCE_META[audienceMode].label}</strong> · clique em um perfil
                 </p>
               </div>
               <span className={`font-mono text-xs font-semibold ${activeProfile.colors.text}`}>
@@ -309,84 +403,186 @@ export const LandingView: React.FC<LandingViewProps> = ({
           </div>
         </section>
 
-        {/* Section 1: Para que serve */}
+        {/* Section 1: Dois Ambientes Separados + 4 Perfis */}
         <section
-          id="para-que-serve"
+          id="ambientes"
           className="scroll-mt-24 border-t border-[#E4E6EC] py-14 dark:border-[#20242E]"
         >
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="space-y-3 lg:col-span-5">
+          <div className="space-y-8">
+            <div className="max-w-2xl space-y-2">
               <p className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
-                Para que serve
+                Dois ambientes separados
               </p>
               <h2 className="text-2xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9] sm:text-3xl [text-wrap:balance]">
-                O mesmo roteiro de perguntas não funciona para todos os decisores.
+                Cada contexto fala a língua certa — sem misturar quem cuida com quem vive a experiência.
               </h2>
-              <p className="text-[15px] leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-                Um comprador de perfil <strong>Dominância (D)</strong> perde paciência com excesso de contexto, enquanto um perfil <strong>Conformidade (C)</strong> desconfia se você pular métricas e critérios técnicos. O app traduz o comportamento observado em uma estratégia de descoberta clara.
-              </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
-              {DISC_ORDER.map((k) => {
-                const p = DISC_PROFILES[k];
-                const highStages = p.etapas
-                  .filter((et) => et.nivelNumerico === 3)
-                  .map((et) => et.tituloCurto)
-                  .join(' e ');
-                return (
-                  <article
-                    key={k}
-                    className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E4E6EC] bg-white p-5 dark:border-[#242933] dark:bg-[#15181E]"
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {/* Environment 1: Pais e Cuidadores */}
+              <article className="flex flex-col justify-between gap-5 rounded-2xl border border-[#E4E6EC] bg-white p-6 dark:border-[#242933] dark:bg-[#15181E]">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                      <Users className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                      Ambiente 01 · Pais e Cuidadores
+                    </span>
+                    {audienceMode === 'parents' && (
+                      <span className="font-mono text-[11px] font-medium text-[#0284C7] dark:text-[#38BDF8]">
+                        Selecionado
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-lg font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                    Para pais, mães, cuidadores e educadores
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
+                    Traduza reações intensas, travamentos, recusa de rotina ou dispersão em leitura clara de necessidade. Tenha frases acolhedoras prontas, prevenção de sobrecarga e combinados que reduzem desgaste em casa e na escola.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 border-t border-[#E4E6EC] pt-4 dark:border-[#242933]">
+                  <button
+                    type="button"
+                    onClick={() => handleTasting('parents')}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#111318] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#272B36] dark:bg-[#F1F5F9] dark:text-[#111318] dark:hover:bg-white"
                   >
-                    <div className="space-y-1.5">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="text-base font-semibold text-[#111318] dark:text-[#F1F5F9]">
-                          <span className={`mr-1.5 font-mono font-bold ${p.colors.text}`}>
-                            {p.letra}
+                    Abrir ambiente Pais
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectAudienceMode('parents')}
+                    className="inline-flex min-h-[38px] items-center rounded-lg border border-[#D8DCE4] bg-white px-3.5 py-2 text-xs font-medium text-[#525866] transition-colors hover:text-[#111318] dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#9CA3AF] dark:hover:text-white"
+                  >
+                    Pré-visualizar abaixo
+                  </button>
+                </div>
+              </article>
+
+              {/* Environment 2: Autoconhecimento Atípico */}
+              <article className="flex flex-col justify-between gap-5 rounded-2xl border border-[#E4E6EC] bg-white p-6 dark:border-[#242933] dark:bg-[#15181E]">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                      <Compass className="h-4 w-4 text-[#0E8A58] dark:text-[#34D399]" />
+                      Ambiente 02 · Autoconhecimento Atípico
+                    </span>
+                    {audienceMode === 'self' && (
+                      <span className="font-mono text-[11px] font-medium text-[#0E8A58] dark:text-[#34D399]">
+                        Selecionado
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-lg font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                    Para jovens e adultos neurodivergentes (TEA / TDAH)
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
+                    Mapeie seu próprio padrão de energia, foco, comunicação e limites sensoriais. Construa combinados realistas consigo mesmo e com pessoas próximas sem mascaramento excessivo ou culpa.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 border-t border-[#E4E6EC] pt-4 dark:border-[#242933]">
+                  <button
+                    type="button"
+                    onClick={() => handleTasting('self')}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#111318] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#272B36] dark:bg-[#F1F5F9] dark:text-[#111318] dark:hover:bg-white"
+                  >
+                    Abrir ambiente Autoconhecimento
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectAudienceMode('self')}
+                    className="inline-flex min-h-[38px] items-center rounded-lg border border-[#D8DCE4] bg-white px-3.5 py-2 text-xs font-medium text-[#525866] transition-colors hover:text-[#111318] dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#9CA3AF] dark:hover:text-white"
+                  >
+                    Pré-visualizar abaixo
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            {/* 4 Profiles Grid for currently selected environment */}
+            <div className="grid grid-cols-1 gap-8 pt-4 lg:grid-cols-12">
+              <div className="space-y-3 lg:col-span-5">
+                <p className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
+                  Perfis no ambiente {AUDIENCE_META[audienceMode].shortLabel}
+                </p>
+                <h3 className="text-xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9] sm:text-2xl [text-wrap:balance]">
+                  {isParents
+                    ? 'A mesma orientação não funciona para todos os perfis — nem para todas as neurodivergências.'
+                    : 'Entender seu estilo comportamental evita forçar métodos que só aumentam sua exaustão.'}
+                </h3>
+                <p className="text-[15px] leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
+                  {isParents
+                    ? 'Uma pessoa de perfil Dominância (D) reage melhor a escolhas claras e diretas, enquanto um perfil Conformidade (C) precisa entender a lógica e a previsibilidade antes de agir. A Bússola Atípica traduz esse padrão em passos simples.'
+                    : 'Quem tem perfil Ativo (D ou I) precisa de movimento, clareza rápida ou estímulo de interesse; quem tem perfil Reflexivo (S ou C) precisa de transição calma, previsibilidade e tempo de processamento sem pressão.'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+                {DISC_ORDER.map((k) => {
+                  const p = profiles[k];
+                  const highStages = p.etapas
+                    .filter((et) => et.nivelNumerico === 3)
+                    .map((et) => et.tituloCurto)
+                    .join(' e ');
+                  return (
+                    <article
+                      key={k}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E4E6EC] bg-white p-5 dark:border-[#242933] dark:bg-[#15181E]"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <h4 className="text-base font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                            <span className={`mr-1.5 font-mono font-bold ${p.colors.text}`}>
+                              {p.letra}
+                            </span>
+                            {p.nomeCurto}
+                          </h4>
+                          <span className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                            {p.eixoCurto}
                           </span>
-                          {p.nomeCurto}
-                        </h3>
-                        <span className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                          {p.eixoCurto}
-                        </span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
+                          {p.resumo}
+                        </p>
                       </div>
-                      <p className="text-xs leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-                        {p.resumo}
-                      </p>
-                    </div>
-                    <div className="border-t border-[#E4E6EC] pt-3 font-mono text-[11px] text-[#525866] dark:border-[#242933] dark:text-[#94A3B8]">
-                      Foco máximo nas etapas:{' '}
-                      <strong className="font-semibold text-[#111318] dark:text-[#E2E8F0]">
-                        {highStages}
-                      </strong>
-                    </div>
-                  </article>
-                );
-              })}
+                      <div className="border-t border-[#E4E6EC] pt-3 font-mono text-[11px] text-[#525866] dark:border-[#242933] dark:text-[#94A3B8]">
+                        Foco principal:{' '}
+                        <strong className="font-semibold text-[#111318] dark:text-[#E2E8F0]">
+                          {highStages}
+                        </strong>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Section 2: Como usar o Diagnóstico na prática */}
+        {/* Section 2: Como funciona na prática */}
         <section
-          id="como-diagnosticar"
+          id="como-funciona"
           className="scroll-mt-24 border-t border-[#E4E6EC] py-14 dark:border-[#20242E]"
         >
           <div className="max-w-2xl space-y-2">
             <p className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
-              Como usar o diagnóstico
+              Como funciona · {AUDIENCE_META[audienceMode].label}
             </p>
             <h2 className="text-2xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9] sm:text-3xl [text-wrap:balance]">
-              Um processo de 3 passos para mapear o cliente sem achismo.
+              {isParents
+                ? '3 passos para sair da tentativa e erro e direcionar com previsibilidade.'
+                : '3 passos para traduzir seu funcionamento em rotinas e acordos sustentáveis.'}
             </h2>
             <p className="text-[15px] leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-              Você pode fazer o diagnóstico antes da reunião (analisando e-mails, áudios e interações prévias) ou nos primeiros minutos da conversa.
+              {isParents
+                ? 'Use em casa, antes de reuniões com a escola ou durante momentos de ajuste de rotina para construir combinados claros.'
+                : 'Use no seu ritmo, sempre que quiser organizar uma mudança de fase, entender um desgaste recorrente ou preparar uma conversa importante.'}
             </p>
           </div>
 
           <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {DIAGNOSTIC_WORKFLOW.map((step) => (
+            {workflowSteps.map((step) => (
               <article
                 key={step.num}
                 className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E4E6EC] bg-white p-6 dark:border-[#242933] dark:bg-[#15181E]"
@@ -416,7 +612,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 Eixo vertical · Ativo × Reflexivo
               </div>
               <p className="text-sm leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-                Mede o <strong>ritmo da conversa</strong>. Perfis <strong>Ativos (D e I)</strong> falam mais rápido, decidem com agilidade e preferem conversas dinâmicas. Perfis <strong>Reflexivos (S e C)</strong> escutam mais, analisam antes de responder e rejeitam pressão artificial.
+                Mostra o <strong>ritmo de resposta e energia</strong>. Perfis <strong>Ativos (D e I)</strong> reagem rápido, precisam de movimento ou clareza objetiva e se frustram com espera sem propósito. Perfis <strong>Reflexivos (S e C)</strong> precisam de tempo para processar, aviso prévio em transições e ambiente sem pressa artificial.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -424,7 +620,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 Eixo horizontal · Tarefas × Pessoas
               </div>
               <p className="text-sm leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-                Mede o <strong>foco da decisão</strong>. Perfis orientados a <strong>Tarefas (D e C)</strong> priorizam metas, ROI, processos e evidências objetivas. Perfis orientados a <strong>Pessoas (I e S)</strong> priorizam relacionamento, clima da equipe, reputação e segurança na transição.
+                Mostra o <strong>foco que traz segurança</strong>. Perfis orientados a <strong>Tarefas (D e C)</strong> se regulam com regras claras, objetivos concretos e lógica visível. Perfis orientados a <strong>Pessoas (I e S)</strong> se regulam com vínculo, validação emocional, clima seguro e reconhecimento genuíno.
               </p>
             </div>
           </div>
@@ -437,10 +633,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
         >
           <div className="max-w-2xl space-y-2">
             <p className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
-              O que você encontra após entrar
+              O que você encontra na plataforma
             </p>
             <h2 className="text-2xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9] sm:text-3xl [text-wrap:balance]">
-              Do diagnóstico inicial ao roteiro pronto para imprimir ou enviar.
+              Da leitura inicial de sinais ao roteiro de direcionamento e regulação em PDF.
             </h2>
           </div>
 
@@ -462,6 +658,17 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </article>
             ))}
           </div>
+
+          {/* Non-clinical Educational Notice */}
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#DCE1EA] bg-white p-5 dark:border-[#242933] dark:bg-[#15181E]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0284C7] dark:text-[#38BDF8]" />
+            <p className="text-xs leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
+              <strong className="font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                Aviso educacional importante:
+              </strong>{' '}
+              a Bússola Atípica é uma ferramenta de organização comportamental, comunicação e apoio cotidiano. Ela <strong>não realiza diagnóstico clínico</strong> nem substitui acompanhamento médico, psicológico, neuropsicológico ou terapêutico.
+            </p>
+          </div>
         </section>
 
         {/* Section 4: Access Control Conversion Block */}
@@ -476,10 +683,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <span>Controle de acesso por conta autorizada</span>
               </div>
               <h2 className="text-2xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9] [text-wrap:balance]">
-                Acesso liberado para membros autorizados da equipe.
+                Comece gratuitamente pela Leitura de Sinais ou libere o acesso completo.
               </h2>
               <p className="text-sm leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-                Experimente gratuitamente a etapa de <strong>Diagnóstico</strong> sem cadastro, ou entre com sua conta Google para solicitar liberação por etapa ou acesso completo ao Guia de Perfis, Matriz Comparativa e Roteiro com PDF.
+                Experimente gratuitamente a etapa de <strong>Leitura de Sinais</strong> nos dois ambientes sem cadastro, ou entre com sua conta Google para solicitar liberação ao Guia de Perfis (com lentes TEA/TDAH/AuDHD), Matriz Comparativa e Roteiro de Direcionamento com PDF.
               </p>
             </div>
 
@@ -488,16 +695,16 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 {!isAuthorizedSession && (
                   <button
                     type="button"
-                    onClick={onTryFreeTasting}
+                    onClick={() => handleTasting()}
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#D8DCE4] bg-white px-4 py-2.5 text-sm font-medium text-[#111318] transition-colors hover:bg-[#F1F3F6] dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#E2E8F0] dark:hover:bg-[#252B37] whitespace-nowrap shrink-0"
                   >
-                    Testar diagnóstico grátis
+                    Testar leitura grátis
                   </button>
                 )}
                 <button
                   type="button"
                   disabled={isSigningIn}
-                  onClick={handlePrimaryAction}
+                  onClick={() => handlePrimaryAction()}
                   className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#111318] px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#272B36] disabled:opacity-60 dark:bg-[#F1F5F9] dark:text-[#111318] dark:hover:bg-white whitespace-nowrap shrink-0"
                 >
                   {isAuthorizedSession ? (
@@ -514,7 +721,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 </button>
               </div>
               <span className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                Diagnóstico aberto para degustação · Demais etapas por liberação
+                Leitura de Sinais aberta para degustação · Demais etapas por liberação
               </span>
             </div>
           </div>
@@ -532,7 +739,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               <BrandMark brand={brand} size="sm" />
             </a>
             <span aria-hidden="true">·</span>
-            <span>Leitura Comportamental e Vendas Consultivas</span>
+            <span>Leitura Comportamental e Direcionamento para TEA, TDAH e AuDHD</span>
           </div>
 
           <button

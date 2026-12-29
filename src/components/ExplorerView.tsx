@@ -5,16 +5,31 @@ import {
   ArrowRight,
   Check,
   Copy,
+  HeartHandshake,
   ListPlus,
   RefreshCw,
+  ShieldAlert,
 } from 'lucide-react';
-import { DISC_ORDER, DISC_PROFILES } from '../data/discSpinData';
-import { DiscKey, SpinCode } from '../types';
+import {
+  DISC_ORDER,
+  getProfiles,
+  NEURO_LENS_ORDER,
+} from '../data/discSpinData';
+import {
+  AudienceMode,
+  DiscKey,
+  NEURO_LENS_META,
+  NeuroLens,
+  SpinCode,
+} from '../types';
 import { copyToClipboard } from '../utils/clipboard';
 import { DiscQuadrantSvg } from './DiscQuadrantSvg';
 import { SpinFlowSvg } from './SpinFlowSvg';
 
 interface ExplorerViewProps {
+  audienceMode: AudienceMode;
+  neuroLens: NeuroLens;
+  onSelectNeuroLens: (lens: NeuroLens) => void;
   selectedProfile: DiscKey;
   onSelectProfile: (profile: DiscKey) => void;
   activeStepIdx: number;
@@ -26,6 +41,9 @@ interface ExplorerViewProps {
 }
 
 export const ExplorerView: React.FC<ExplorerViewProps> = ({
+  audienceMode,
+  neuroLens,
+  onSelectNeuroLens,
   selectedProfile,
   onSelectProfile,
   activeStepIdx,
@@ -41,10 +59,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
   useEffect(() => {
     setVariationIndex(0);
     setCopied(false);
-  }, [selectedProfile, activeStepIdx]);
+  }, [selectedProfile, activeStepIdx, audienceMode]);
 
-  const profile = DISC_PROFILES[selectedProfile];
+  const profiles = getProfiles(audienceMode);
+  const profile = profiles[selectedProfile];
   const etapa = profile.etapas[activeStepIdx] ?? profile.etapas[0];
+  const activeLensData = profile.lentes[neuroLens];
+  const activeLensMeta = NEURO_LENS_META[neuroLens];
 
   const allQuestions = [etapa.pergunta_exemplo, ...etapa.perguntas_extras];
   const currentQuestion = allQuestions[variationIndex % allQuestions.length];
@@ -69,6 +90,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
     }
   };
 
+  const isParents = audienceMode === 'parents';
+
   return (
     <div className="space-y-10">
       {/* Unified Profile Selector Bar */}
@@ -76,10 +99,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9] sm:text-3xl [text-wrap:balance]">
-              Guia de Perfis e Condução Consultiva
+              {isParents
+                ? 'Guia de Perfis para Pais e Cuidadores'
+                : 'Guia de Autoconhecimento Comportamental'}
             </h1>
             <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-              Selecione um quadrante comportamental para calibrar imediatamente a abordagem, a intensidade de cada etapa da reunião e as perguntas de descoberta.
+              {isParents
+                ? 'Explore cada quadrante comportamental para calibrar a comunicação, aplicar a lente TEA/TDAH/AuDHD, prevenir sobrecargas e conduzir combinados sem atrito.'
+                : 'Entenda como seu ritmo de energia, foco e comunicação funciona no cotidiano, ajuste a lente TEA/TDAH/AuDHD e reconheça sinais de regulação antes do esgotamento.'}
             </p>
           </div>
           <div
@@ -88,7 +115,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             className="inline-grid grid-cols-2 gap-1.5 rounded-xl bg-[#ECEEF2] p-1 dark:bg-[#181C24] sm:flex sm:items-center"
           >
             {DISC_ORDER.map((key) => {
-              const item = DISC_PROFILES[key];
+              const item = profiles[key];
               const isSelected = key === selectedProfile;
               return (
                 <button
@@ -197,7 +224,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               </div>
               <div className="space-y-1.5">
                 <h3 className="text-xs font-semibold tracking-wide text-[#64748B] dark:text-[#94A3B8]">
-                  Como lidar
+                  {isParents ? 'Como direcionar' : 'Como se cuidar e direcionar'}
                 </h3>
                 <p className="text-sm leading-relaxed text-[#111318] dark:text-[#E2E8F0]">
                   {profile.comoLidar}
@@ -207,10 +234,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
             <div className="h-px w-full bg-[#E4E6EC] dark:bg-[#242933]" />
 
-            {/* Observable Cues in Sales Calls */}
+            {/* Observable Everyday Cues */}
             <div className="space-y-2">
               <h3 className="text-xs font-semibold tracking-wide text-[#64748B] dark:text-[#94A3B8]">
-                Sinais observáveis em reunião
+                {isParents ? 'Sinais observáveis no cotidiano' : 'Como isso costuma aparecer no seu dia'}
               </h3>
               <ul className="space-y-1.5 text-sm text-[#333842] dark:text-[#CBD5E1]">
                 {profile.sinaisObservaveis.map((sinal) => (
@@ -228,15 +255,166 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
         </article>
       </section>
 
-      {/* Focal Tactical Stage: SPIN Selling × Selected DISC Profile */}
+      {/* Neurodivergence Lens Selector (TEA / TDAH / AuDHD / Geral) */}
       <section
-        aria-label="Fluxo tático de perguntas adaptado ao perfil comportamental"
+        aria-label="Lente neurodivergente: Geral, TEA, TDAH ou AuDHD"
+        className="rounded-2xl border border-[#E4E6EC] bg-white p-6 dark:border-[#242933] dark:bg-[#15181E] sm:p-8"
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9]">
+              Lente de Apoio — {activeLensMeta.label} em {profile.nomeCurto} ({profile.letra})
+            </h2>
+            <p className="mt-1 text-sm text-[#525866] dark:text-[#9CA3AF]">
+              {activeLensMeta.summary}
+            </p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Escolher lente de contexto neurodivergente"
+            className="inline-grid grid-cols-2 gap-1 rounded-xl bg-[#ECEEF2] p-1 dark:bg-[#181C24] sm:flex sm:items-center"
+          >
+            {NEURO_LENS_ORDER.map((lensKey) => {
+              const meta = NEURO_LENS_META[lensKey];
+              const active = lensKey === neuroLens;
+              return (
+                <button
+                  key={lensKey}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onSelectNeuroLens(lensKey)}
+                  className={`min-h-[36px] whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-white text-[#111318] shadow-xs dark:bg-[#232834] dark:text-white'
+                      : 'text-[#525866] hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white'
+                  }`}
+                >
+                  {meta.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="my-5 h-px w-full bg-[#E4E6EC] dark:bg-[#242933]" />
+
+        <div aria-live="polite" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-8">
+            <div>
+              <div className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
+                Foco principal nesta lente
+              </div>
+              <p className="mt-1 text-base font-medium text-[#111318] dark:text-[#F8FAFC]">
+                {activeLensData.focoPrincipal}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold tracking-wide text-[#64748B] dark:text-[#94A3B8]">
+                Estratégias práticas recomendadas
+              </h3>
+              <ul className="space-y-2 text-sm leading-relaxed text-[#333842] dark:text-[#CBD5E1]">
+                {activeLensData.estrategiasPraticas.map((estrategia, idx) => (
+                  <li key={estrategia} className="flex items-baseline gap-2.5">
+                    <span className={`font-mono text-xs font-semibold tabular-nums ${profile.colors.text}`}>
+                      0{idx + 1}.
+                    </span>
+                    <span>{estrategia}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl bg-[#F4F6F9] p-5 dark:bg-[#1C2029] lg:col-span-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                <HeartHandshake className={`h-4 w-4 shrink-0 ${profile.colors.text}`} />
+                <span>Ponto de atenção específico</span>
+              </div>
+              <p className="text-sm leading-relaxed text-[#333842] dark:text-[#CBD5E1]">
+                {activeLensData.cuidadoEspecifico}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Overload Signs & Regulation Panel */}
+      <section
+        aria-label="Sinais de sobrecarga e estratégias de regulação"
+        className="rounded-2xl border border-[#E4E6EC] bg-white p-6 dark:border-[#242933] dark:bg-[#15181E] sm:p-8"
+      >
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
+            <ShieldAlert className="h-4 w-4 text-[#B47610] dark:text-[#FBBF24]" />
+            <span>Prevenção de crise e cuidado imediato · Perfil {profile.letra}</span>
+          </div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9]">
+            Sinais de Sobrecarga e Regulação para {profile.nomeCurto}
+          </h2>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Early Warning Signs */}
+          <div className="space-y-2.5 lg:col-span-4">
+            <h3 className="text-xs font-semibold tracking-wide text-[#64748B] dark:text-[#94A3B8]">
+              Sinais de alerta antes da sobrecarga
+            </h3>
+            <ul className="space-y-2 text-sm leading-relaxed text-[#333842] dark:text-[#CBD5E1]">
+              {profile.sobrecarga.sinaisDeAlerta.map((sinal) => (
+                <li key={sinal} className="flex items-start gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B47610] dark:bg-[#FBBF24]"
+                  />
+                  <span>{sinal}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Immediate Regulation Actions */}
+          <div className="space-y-2.5 lg:col-span-4">
+            <h3 className="text-xs font-semibold tracking-wide text-[#64748B] dark:text-[#94A3B8]">
+              {isParents ? 'Como acolher e regular na hora' : 'Como se regular no momento'}
+            </h3>
+            <ul className="space-y-2 text-sm leading-relaxed text-[#111318] dark:text-[#E2E8F0]">
+              {profile.sobrecarga.comoRegularNaHora.map((acao, idx) => (
+                <li key={acao} className="flex items-baseline gap-2.5">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-[#0E8A58] dark:text-[#34D399]">
+                    0{idx + 1}.
+                  </span>
+                  <span>{acao}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* What to Avoid During Crisis */}
+          <div className="rounded-xl bg-[#FDF2F2] p-5 dark:bg-[#2A1618] lg:col-span-4">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#B91C1C] dark:text-[#FCA5A5]">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>O que evitar na sobrecarga</span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-[#3F1518] dark:text-[#FDE8E8]">
+              {profile.sobrecarga.oQueEvitarNaCrise}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Stage Guidance Flow */}
+      <section
+        aria-label="Fluxo de 4 etapas de acolhimento e direcionamento"
         className="rounded-2xl border border-[#E4E6EC] bg-white p-6 dark:border-[#242933] dark:bg-[#15181E] sm:p-8"
       >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9]">
-              Fluxo de Perguntas para {profile.nomeSpin}
+              Fluxo de Condução para {profile.nomeSpin}
             </h2>
             <p className="mt-0.5 text-sm text-[#525866] dark:text-[#9CA3AF]">
               Ritmo recomendado: {profile.ritmo_geral}
@@ -247,9 +425,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
           </div>
         </div>
 
-        {/* 4-Stage Interactive SPIN Flowchart SVG */}
+        {/* 4-Stage Interactive Flowchart SVG */}
         <div className="my-6">
           <SpinFlowSvg
+            audienceMode={audienceMode}
             profileKey={selectedProfile}
             activeStepIndex={activeStepIdx}
             onSelectStep={handleStepChange}
@@ -259,7 +438,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
 
         <div className="h-px w-full bg-[#E4E6EC] dark:bg-[#242933]" />
 
-        {/* Tactical Detail Panel for Selected SPIN Stage */}
+        {/* Stage Detail Panel */}
         <div aria-live="polite" className="mt-6 space-y-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-0.5">
@@ -271,10 +450,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               </p>
             </div>
 
-            {/* Intensity indicator with explicit text + visual bars (never color alone) */}
+            {/* Priority indicator with explicit text + visual bars */}
             <div className="flex items-center gap-3 self-start sm:self-center">
               <span className="font-mono text-xs text-[#525866] dark:text-[#94A3B8]">
-                Intensidade: <strong className={profile.colors.text}>{etapa.intensidade}</strong>
+                Prioridade: <strong className={profile.colors.text}>{etapa.intensidade}</strong>
               </span>
               <div className="flex items-center gap-1" aria-hidden="true">
                 {[1, 2, 3].map((lvl) => (
@@ -291,14 +470,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
             </div>
           </div>
 
-          {/* Recommended Question Surface + Pitfall */}
+          {/* Recommended Question/Script + Pitfall */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Recommended Question */}
             <div className="flex flex-col justify-between gap-4 rounded-xl bg-[#F4F6F9] p-5 dark:bg-[#1C2029] lg:col-span-7">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs font-semibold tracking-wide text-[#525866] dark:text-[#94A3B8]">
-                    Pergunta recomendada ({(variationIndex % allQuestions.length) + 1}/{allQuestions.length})
+                    {isParents ? 'Fala / pergunta sugerida' : 'Pergunta de auto-orientação'} ({(variationIndex % allQuestions.length) + 1}/{allQuestions.length})
                   </span>
                   <button
                     type="button"
@@ -323,12 +501,12 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
                   {copied ? (
                     <>
                       <Check className="h-3.5 w-3.5 text-[#0E8A58] dark:text-[#34D399]" />
-                      Pergunta copiada
+                      Frase copiada
                     </>
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5" />
-                      Copiar pergunta
+                      Copiar frase
                     </>
                   )}
                 </button>
@@ -350,7 +528,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#B91C1C] dark:text-[#FCA5A5]">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>Erro a evitar nesta etapa</span>
+                  <span>O que evitar nesta etapa</span>
                 </div>
                 <p className="text-[15px] leading-relaxed text-[#3F1518] dark:text-[#FDE8E8]">
                   {etapa.evitar}

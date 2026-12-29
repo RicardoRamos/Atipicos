@@ -6,19 +6,21 @@ import {
   ChevronUp,
   Compass,
   FileText,
+  Info,
   RotateCcw,
   Scale,
 } from 'lucide-react';
 import {
-  DIAGNOSTIC_QUESTIONS,
   DISC_ORDER,
-  DISC_PROFILES,
+  getDiagnosticQuestions,
+  getProfiles,
 } from '../data/discSpinData';
-import { DiscKey } from '../types';
+import { AudienceMode, DiscKey } from '../types';
 import { evaluateDiagnostic } from '../utils/diagnostic';
 import { DiscQuadrantSvg } from './DiscQuadrantSvg';
 
 interface DiagnosticViewProps {
+  audienceMode: AudienceMode;
   isDark: boolean;
   answers: Record<string, string>;
   preferredTieProfile: DiscKey | null;
@@ -29,25 +31,48 @@ interface DiagnosticViewProps {
   onCreatePlaybookForProfile: (profile: DiscKey, contextNote?: string) => void;
 }
 
-const DIAGNOSTIC_STEPS = [
-  {
-    num: '01',
-    title: 'Observe sinais reais',
-    desc: 'Baseie-se nos primeiros minutos da call, áudios ou e-mails do cliente (velocidade, perguntas e tom), não em suposições sobre o cargo.',
-  },
-  {
-    num: '02',
-    title: 'Marque o que você viu',
-    desc: 'Com 3 sinais já aparece uma leitura parcial; completar os 6 gera alta precisão. Se mudar de ideia, clique novamente na opção para desmarcar.',
-  },
-  {
-    num: '03',
-    title: 'Confirme e leve ao roteiro',
-    desc: 'Verifique o quadrante (e escolha a prioridade se houver empate) e clique em “Criar roteiro” para abrir as perguntas já calibradas.',
-  },
-];
+const STEPS_BY_AUDIENCE: Record<
+  AudienceMode,
+  Array<{ num: string; title: string; desc: string }>
+> = {
+  parents: [
+    {
+      num: '01',
+      title: 'Observe o cotidiano real',
+      desc: 'Pense em situações comuns de casa ou da escola (mudança de rotina, lição, conversas e frustrações), não apenas em um dia atípico isolado.',
+    },
+    {
+      num: '02',
+      title: 'Marque os sinais mais frequentes',
+      desc: 'Com 3 respostas já aparece uma leitura parcial; completar as 6 gera alta clareza. Clique novamente em uma opção caso queira desmarcar.',
+    },
+    {
+      num: '03',
+      title: 'Aplique no Guia ou Roteiro',
+      desc: 'Veja a posição no quadrante (resolva empates se houver) e clique em “Criar roteiro” para gerar combinados e frases já adaptados.',
+    },
+  ],
+  self: [
+    {
+      num: '01',
+      title: 'Observe seu padrão natural',
+      desc: 'Responda pensando em como você realmente funciona quando está sem máscara social, em casa, nos estudos ou no trabalho.',
+    },
+    {
+      num: '02',
+      title: 'Marque o que mais ressoa',
+      desc: 'A partir de 3 respostas o mapa já se desenha ao vivo; completar as 6 traz mais precisão. Você pode ajustar qualquer opção quando quiser.',
+    },
+    {
+      num: '03',
+      title: 'Leve para seu Guia ou Roteiro',
+      desc: 'Explore a lente TEA/TDAH/AuDHD e crie seu roteiro pessoal de regulação, limites e combinados práticos.',
+    },
+  ],
+};
 
 export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
+  audienceMode,
   isDark,
   answers,
   preferredTieProfile,
@@ -59,17 +84,24 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
 }) => {
   const [showGuide, setShowGuide] = useState(true);
 
+  const isParents = audienceMode === 'parents';
+  const questions = useMemo(
+    () => getDiagnosticQuestions(audienceMode),
+    [audienceMode],
+  );
+  const profiles = useMemo(() => getProfiles(audienceMode), [audienceMode]);
+
   const analysis = useMemo(
-    () => evaluateDiagnostic(answers, preferredTieProfile),
-    [answers, preferredTieProfile],
+    () => evaluateDiagnostic(answers, preferredTieProfile, audienceMode),
+    [answers, preferredTieProfile, audienceMode],
   );
 
-  const primaryProfile = analysis.primary ? DISC_PROFILES[analysis.primary] : null;
+  const primaryProfile = analysis.primary ? profiles[analysis.primary] : null;
   const remainingQuestions = analysis.totalQuestions - analysis.count;
 
   const firstUnansweredQuestion = useMemo(
-    () => DIAGNOSTIC_QUESTIONS.find((q) => !answers[q.id]) ?? null,
-    [answers],
+    () => questions.find((q) => !answers[q.id]) ?? null,
+    [answers, questions],
   );
 
   const handleScrollToNextPending = () => {
@@ -84,14 +116,14 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
       return 'Perfil predominante puro';
     }
     if (analysis.secondaryProfiles.length === 1) {
-      const sec = DISC_PROFILES[analysis.secondaryProfiles[0]];
+      const sec = profiles[analysis.secondaryProfiles[0]];
       return `Tendência secundária: ${sec.letra} (${sec.nomeCurto})`;
     }
     if (analysis.secondaryProfiles.length > 1) {
       return `Tendências secundárias: ${analysis.secondaryProfiles.join(' e ')}`;
     }
     return 'Perfil predominante';
-  }, [analysis]);
+  }, [analysis, profiles]);
 
   const buildPlaybookContextNote = (): string => {
     if (!primaryProfile) return '';
@@ -101,7 +133,8 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
     const tieNote = analysis.isTie
       ? ` (priorizado após empate entre ${analysis.tiedProfiles.join(' e ')})`
       : '';
-    return `Diagnóstico (${analysis.count}/${analysis.totalQuestions} sinais): ${primaryProfile.nomeCompleto}${tieNote}. Distribuição: ${pctSummary}.`;
+    const envLabel = isParents ? 'Pais e Cuidadores' : 'Autoconhecimento Atípico';
+    return `Leitura de Sinais · ${envLabel} (${analysis.count}/${analysis.totalQuestions} sinais): ${primaryProfile.nomeCompleto}${tieNote}. Distribuição: ${pctSummary}.`;
   };
 
   return (
@@ -110,10 +143,14 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
       <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9] sm:text-3xl [text-wrap:balance]">
-            Diagnóstico Rápido de Perfil do Cliente
+            {isParents
+              ? 'Leitura de Sinais Comportamentais'
+              : 'Mapeamento do Meu Perfil Comportamental'}
           </h1>
           <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-            Marque os sinais observados no seu prospect para mapear a posição real nos eixos comportamentais e gerar a estratégia de reunião recomendada.
+            {isParents
+              ? 'Marque os sinais observados no cotidiano para mapear o ritmo, o estilo de comunicação e o melhor caminho de direcionamento sem gerar sobrecarga.'
+              : 'Responda aos 6 sinais do dia a dia para visualizar seu estilo predominante, entender seus gatilhos e gerar um roteiro prático de autocuidado e comunicação.'}
           </p>
         </div>
 
@@ -128,7 +165,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D8DCE4] bg-white px-3 py-1.5 text-xs font-medium text-[#111318] transition-colors hover:bg-[#F1F3F6] dark:border-[#2E3442] dark:bg-[#15181E] dark:text-[#E2E8F0] dark:hover:bg-[#1E232E] whitespace-nowrap shrink-0"
           >
             <Compass className="h-3.5 w-3.5" />
-            Como diagnosticar
+            Como fazer a leitura
             {showGuide ? (
               <ChevronUp className="h-3.5 w-3.5" />
             ) : (
@@ -148,22 +185,33 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
         </div>
       </section>
 
-      {/* Practical 3-Step Guide for an Efficient Diagnosis */}
+      {/* Ethical & Educational Disclaimer (quiet, non-alarming) */}
+      <div className="flex items-start gap-2.5 rounded-xl border border-[#E4E6EC] bg-white px-4 py-3 text-xs leading-relaxed text-[#525866] dark:border-[#242933] dark:bg-[#15181E] dark:text-[#9CA3AF]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0284C7] dark:text-[#38BDF8]" />
+        <p>
+          <strong className="font-semibold text-[#111318] dark:text-[#E2E8F0]">
+            Ferramenta educativa de apoio comportamental:
+          </strong>{' '}
+          esta leitura mapeia preferências de ritmo, comunicação e direcionamento no dia a dia. Ela não é um teste diagnóstico clínico e não substitui avaliação médica, psicológica ou neuropsicológica.
+        </p>
+      </div>
+
+      {/* Practical 3-Step Guide */}
       {showGuide && (
         <section
-          aria-label="Passo a passo para um diagnóstico eficiente"
+          aria-label="Passo a passo para uma leitura eficiente"
           className="rounded-2xl border border-[#E4E6EC] bg-white p-5 dark:border-[#242933] dark:bg-[#15181E]"
         >
           <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#111318] dark:text-[#F1F5F9]">
-              Como fazer um diagnóstico eficiente em 3 passos
+              Como fazer uma leitura comportamental precisa em 3 passos
             </h2>
             <span className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
               Ritmo (Ativo × Reflexivo) · Foco (Tarefas × Pessoas)
             </span>
           </div>
           <ol className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {DIAGNOSTIC_STEPS.map((step) => (
+            {STEPS_BY_AUDIENCE[audienceMode].map((step) => (
               <li key={step.num} className="space-y-1">
                 <div className="flex items-baseline gap-2">
                   <span className="font-mono text-xs font-semibold tabular-nums text-[#64748B] dark:text-[#94A3B8]">
@@ -196,10 +244,12 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#94A3B8]">
           <span>
             {analysis.count === 0
-              ? 'Comece pela etapa 01 abaixo marcando o comportamento mais próximo do seu cliente.'
+              ? isParents
+                ? 'Comece pelo item 01 abaixo marcando o comportamento mais frequente no dia a dia.'
+                : 'Comece pelo item 01 abaixo marcando a resposta que mais se aproxima de como você funciona.'
               : analysis.isComplete
-                ? 'Todas as 6 observações foram preenchidas — resultado pronto para usar na reunião.'
-                : `Faltam ${remainingQuestions} ${remainingQuestions === 1 ? 'sinal' : 'sinais'} para completar o diagnóstico com precisão máxima.`}
+                ? 'Todas as 6 observações foram preenchidas — leitura pronta para aplicar no guia e no roteiro.'
+                : `Faltam ${remainingQuestions} ${remainingQuestions === 1 ? 'sinal' : 'sinais'} para completar a leitura com precisão máxima.`}
           </span>
           {!analysis.isComplete && analysis.count > 0 && firstUnansweredQuestion && (
             <button
@@ -218,7 +268,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
         {/* Questions List */}
         <div className="space-y-6 lg:col-span-7">
-          {DIAGNOSTIC_QUESTIONS.map((q, qIdx) => {
+          {questions.map((q, qIdx) => {
             const currentVal = answers[q.id];
             return (
               <fieldset
@@ -291,7 +341,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                       ? 'Empate técnico'
                       : 'Leitura parcial · empate'
                     : analysis.isComplete
-                      ? 'Diagnóstico concluído'
+                      ? 'Leitura concluída'
                       : 'Leitura parcial'}
               </span>
             </div>
@@ -329,20 +379,20 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
             {analysis.count === 0 || !primaryProfile ? (
               <div className="space-y-3 text-sm leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
                 <p>
-                  Cada resposta marcada posiciona o ponto preto no quadrante e calcula automaticamente o perfil dominante do cliente:
+                  Cada sinal marcado posiciona o marcador no quadrante e revela o estilo predominante de funcionamento:
                 </p>
                 <ul className="space-y-1.5 text-xs">
                   <li>
                     <strong className="font-semibold text-[#111318] dark:text-[#E2E8F0]">
                       Ativo × Reflexivo:
                     </strong>{' '}
-                    mede velocidade de fala, ritmo de reunião e rapidez para decidir.
+                    indica ritmo de resposta, velocidade de transição e tempo de processamento.
                   </li>
                   <li>
                     <strong className="font-semibold text-[#111318] dark:text-[#E2E8F0]">
                       Tarefas × Pessoas:
                     </strong>{' '}
-                    mede se o decisor prioriza metas/dados ou relacionamento/equipe.
+                    indica se a prioridade está em clareza/regras/autonomia ou em vínculo/acolhimento/estímulo.
                   </li>
                 </ul>
               </div>
@@ -359,12 +409,12 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                             Empate entre {analysis.tiedProfiles.join(' e ')}.
                           </strong>{' '}
                           {analysis.isComplete
-                            ? 'Selecione qual tendência priorizar na condução da reunião:'
-                            : 'Responda às etapas restantes ou escolha qual tendência priorizar agora:'}
+                            ? 'Escolha qual tendência priorizar primeiro no guia e no roteiro:'
+                            : 'Responda aos sinais restantes ou escolha qual tendência priorizar agora:'}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {analysis.tiedProfiles.map((tiedKey) => {
-                            const tp = DISC_PROFILES[tiedKey];
+                            const tp = profiles[tiedKey];
                             const active = analysis.primary === tiedKey;
                             return (
                               <button
@@ -405,14 +455,14 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
 
                 {analysis.hasOppositeSignals && analysis.count >= 2 && (
                   <p className="text-xs leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
-                    Sinais em quadrantes opostos equilibram o ponto próximo ao centro dos eixos — observe o comportamento dominante sob pressão para confirmar a prioridade.
+                    Sinais em quadrantes opostos são comuns na neurodivergência (por exemplo, buscar rotina e novidade ao mesmo tempo) — observe qual tendência domina nos momentos de cansaço.
                   </p>
                 )}
 
                 {/* Percentage Distribution */}
                 <div className="space-y-2.5">
                   {DISC_ORDER.map((k) => {
-                    const p = DISC_PROFILES[k];
+                    const p = profiles[k];
                     const pct = analysis.percentages[k];
                     const votes = analysis.totals[k];
                     return (
@@ -442,7 +492,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                   })}
                 </div>
 
-                {/* SPIN Priority Summary */}
+                {/* Stage Priority Summary */}
                 <div className="rounded-xl bg-[#F4F6F9] p-4 dark:bg-[#1C2029]">
                   <p className="text-xs font-semibold text-[#525866] dark:text-[#94A3B8]">
                     Prioridade das etapas para {primaryProfile.nomeCurto}
@@ -471,8 +521,8 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 {/* Next Step Guidance */}
                 <p className="text-xs leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
                   {analysis.isComplete
-                    ? 'Diagnóstico pronto: clique em “Criar roteiro” para levar este resultado e as perguntas ideais diretamente para a reunião.'
-                    : `Você já pode criar um roteiro com esta leitura parcial ou responder aos ${remainingQuestions} ${remainingQuestions === 1 ? 'sinal restante' : 'sinais restantes'} para aumentar a precisão.`}
+                    ? 'Leitura pronta: clique em “Abrir guia do perfil” para ver TEA/TDAH/AuDHD e regulação, ou crie um roteiro pronto.'
+                    : `Você já pode abrir o guia ou criar um roteiro com esta leitura parcial, ou marcar os ${remainingQuestions} ${remainingQuestions === 1 ? 'sinal restante' : 'sinais restantes'}.`}
                 </p>
 
                 {/* Actions */}
