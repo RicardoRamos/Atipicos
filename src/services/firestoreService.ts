@@ -19,7 +19,9 @@ import { DISC_ORDER, DISC_PROFILES } from '../data/discSpinData';
 import {
   AccessRequestRecord,
   ALL_APP_MODULES,
+  ALL_AUDIENCE_MODES,
   AppModuleKey,
+  AudienceMode,
   AuthorizationStatus,
   AuthorizedUserRecord,
   DiscKey,
@@ -73,6 +75,90 @@ export function normalizeAllowedModulesForWrite(
   });
   const ordered = ALL_APP_MODULES.filter((m) => set.has(m));
   return ordered.length > 0 ? ordered : [...ALL_APP_MODULES];
+}
+
+const ENV_PREFIX_REGEX = /^\[ENV:([a-z,]+)\]\s*/i;
+
+export function normalizeAllowedEnvironments(
+  envs: AudienceMode[] | undefined,
+  role: UserRole,
+): AudienceMode[] {
+  if (role === 'admin') {
+    return [...ALL_AUDIENCE_MODES];
+  }
+  if (!Array.isArray(envs) || envs.length === 0) {
+    return ['parents'];
+  }
+  const set = new Set<AudienceMode>();
+  envs.forEach((item) => {
+    if (ALL_AUDIENCE_MODES.includes(item)) {
+      set.add(item);
+    }
+  });
+  const ordered = ALL_AUDIENCE_MODES.filter((env) => set.has(env));
+  return ordered.length > 0 ? ordered : ['parents'];
+}
+
+export function parseEnvironmentsAndNotes(
+  rawNotes: unknown,
+  rawEnvs: unknown,
+  role: UserRole,
+): { allowedEnvironments: AudienceMode[]; cleanNotes: string } {
+  const noteStr = typeof rawNotes === 'string' ? rawNotes : '';
+  const match = noteStr.match(ENV_PREFIX_REGEX);
+  const cleanNotes = match ? noteStr.slice(match[0].length).trim() : noteStr.trim();
+
+  if (role === 'admin') {
+    return { allowedEnvironments: [...ALL_AUDIENCE_MODES], cleanNotes };
+  }
+
+  if (Array.isArray(rawEnvs)) {
+    const valid = rawEnvs.filter(
+      (v): v is AudienceMode =>
+        typeof v === 'string' && ALL_AUDIENCE_MODES.includes(v as AudienceMode),
+    );
+    if (valid.length > 0) {
+      return {
+        allowedEnvironments: ALL_AUDIENCE_MODES.filter((env) => valid.includes(env)),
+        cleanNotes,
+      };
+    }
+  }
+
+  if (match && match[1]) {
+    const tokens = match[1].toLowerCase().split(',');
+    const valid = ALL_AUDIENCE_MODES.filter((env) => tokens.includes(env));
+    if (valid.length > 0) {
+      return { allowedEnvironments: valid, cleanNotes };
+    }
+  }
+
+  return { allowedEnvironments: ['parents'], cleanNotes };
+}
+
+export function encodeNotesWithEnvironments(
+  cleanNotes: string,
+  envs: AudienceMode[] | undefined,
+  role: UserRole,
+): string {
+  const normalized = normalizeAllowedEnvironments(envs, role);
+  const stripped = (cleanNotes ?? '').replace(ENV_PREFIX_REGEX, '').trim().slice(0, 275);
+  const prefix = `[ENV:${normalized.join(',')}]`;
+  return stripped ? `${prefix} ${stripped}`.slice(0, 300) : prefix;
+}
+
+export function parseRequestedEnvironmentsFromMessage(message: string): AudienceMode[] {
+  const lower = (message ?? '').toLowerCase();
+  if (lower.includes('[ambiente: ambos]')) {
+    return ['parents', 'self'];
+  }
+  if (lower.includes('[ambiente: autoconhecimento')) {
+    return ['self'];
+  }
+  if (lower.includes('[ambiente: pais')) {
+    return ['parents'];
+  }
+  return ['parents'];
 }
 
 export function normalizeEmail(email: string): string {
@@ -167,6 +253,11 @@ export function subscribeToOwnAuthorization(
       }
       const data = snap.data();
       const role: UserRole = data.role === 'admin' ? 'admin' : 'user';
+      const { allowedEnvironments, cleanNotes } = parseEnvironmentsAndNotes(
+        data.notes,
+        data.allowedEnvironments,
+        role,
+      );
       onChange({
         id: snap.id,
         email: String(data.email ?? ''),
@@ -174,7 +265,8 @@ export function subscribeToOwnAuthorization(
         role,
         status: data.status === 'active' ? 'active' : 'revoked',
         allowedModules: parseAllowedModules(data.allowedModules, role),
-        notes: String(data.notes ?? ''),
+        allowedEnvironments,
+        notes: cleanNotes,
         addedBy: String(data.addedBy ?? ''),
         createdAt: toIsoString(data.createdAt),
         updatedAt: toIsoString(data.updatedAt),
@@ -288,6 +380,11 @@ export async function listAuthorizedUsers(): Promise<AuthorizedUserRecord[]> {
       .map((docSnap) => {
         const data = docSnap.data();
         const role: UserRole = data.role === 'admin' ? 'admin' : 'user';
+        const { allowedEnvironments, cleanNotes } = parseEnvironmentsAndNotes(
+          data.notes,
+          data.allowedEnvironments,
+          role,
+        );
         return {
           id: docSnap.id,
           email: String(data.email ?? ''),
@@ -295,7 +392,8 @@ export async function listAuthorizedUsers(): Promise<AuthorizedUserRecord[]> {
           role,
           status: (data.status === 'active' ? 'active' : 'revoked') as AuthorizationStatus,
           allowedModules: parseAllowedModules(data.allowedModules, role),
-          notes: String(data.notes ?? ''),
+          allowedEnvironments,
+          notes: cleanNotes,
           addedBy: String(data.addedBy ?? ''),
           createdAt: toIsoString(data.createdAt),
           updatedAt: toIsoString(data.updatedAt),
@@ -312,6 +410,7 @@ export async function addAuthorizedUser(params: {
   displayName: string;
   role: UserRole;
   allowedModules?: AppModuleKey[];
+  allowedEnvironments?: AudienceMode[];
   notes: string;
   adminEmail: string;
 }): Promise<AuthorizedUserRecord> {
@@ -323,6 +422,16 @@ export async function addAuthorizedUser(params: {
     params.allowedModules,
     params.role,
   );
+  const cleanEnvironments = normalizeAllowedEnvironments(
+    params.allowedEnvironments,
+    params.role,
+  );
+  const cleanHumanNotes = params.notes.replace(ENV_PREFIX_REGEX, '').trim().slice(0, 275);
+  const encodedNotes = encodeNotesWithEnvironments(
+    cleanHumanNotes,
+    cleanEnvironments,
+    params.role,
+  );
 
   try {
     const existing = await getDoc(ref);
@@ -332,7 +441,7 @@ export async function addAuthorizedUser(params: {
         role: params.role,
         status: 'active',
         allowedModules: cleanModules,
-        notes: params.notes.trim().slice(0, 300),
+        notes: encodedNotes,
         updatedAt: serverTimestamp(),
       });
     } else {
@@ -342,7 +451,7 @@ export async function addAuthorizedUser(params: {
         role: params.role,
         status: 'active',
         allowedModules: cleanModules,
-        notes: params.notes.trim().slice(0, 300),
+        notes: encodedNotes,
         addedBy: normalizeEmail(params.adminEmail),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -357,7 +466,8 @@ export async function addAuthorizedUser(params: {
       role: params.role,
       status: 'active',
       allowedModules: cleanModules,
-      notes: params.notes.trim().slice(0, 300),
+      allowedEnvironments: cleanEnvironments,
+      notes: cleanHumanNotes,
       addedBy: normalizeEmail(params.adminEmail),
       createdAt: existing.exists() ? toIsoString(existing.data().createdAt) : now,
       updatedAt: now,
@@ -374,7 +484,10 @@ export async function updateAuthorizedUser(
     role?: UserRole;
     status?: AuthorizationStatus;
     allowedModules?: AppModuleKey[];
+    allowedEnvironments?: AudienceMode[];
     notes?: string;
+    currentNotes?: string;
+    currentEnvironments?: AudienceMode[];
   },
 ): Promise<void> {
   const path = `${COL_AUTHORIZED_USERS}/${emailKey}`;
@@ -399,8 +512,16 @@ export async function updateAuthorizedUser(
       patch.role ?? 'user',
     );
   }
-  if (patch.notes !== undefined) {
-    payload.notes = patch.notes.trim().slice(0, 300);
+  if (patch.allowedEnvironments !== undefined || patch.notes !== undefined) {
+    const effectiveRole: UserRole = patch.role ?? 'user';
+    const effectiveEnvs =
+      patch.allowedEnvironments ?? patch.currentEnvironments ?? ['parents'];
+    const effectiveNotes = patch.notes ?? patch.currentNotes ?? '';
+    payload.notes = encodeNotesWithEnvironments(
+      effectiveNotes,
+      effectiveEnvs,
+      effectiveRole,
+    );
   }
 
   try {
@@ -453,6 +574,7 @@ export async function approveAccessRequestAtomic(params: {
   request: AccessRequestRecord;
   role: UserRole;
   allowedModules?: AppModuleKey[];
+  allowedEnvironments?: AudienceMode[];
   adminEmail: string;
 }): Promise<void> {
   const cleanEmail = normalizeEmail(params.request.email);
@@ -464,29 +586,44 @@ export async function approveAccessRequestAtomic(params: {
     params.allowedModules,
     params.role,
   );
+  const cleanEnvironments = normalizeAllowedEnvironments(
+    params.allowedEnvironments,
+    params.role,
+  );
 
   try {
     const existingAuth = await getDoc(authRef);
     const batch = writeBatch(db);
 
     if (existingAuth.exists()) {
+      const existingParsed = parseEnvironmentsAndNotes(
+        existingAuth.data().notes,
+        existingAuth.data().allowedEnvironments,
+        params.role,
+      );
       batch.update(authRef, {
         displayName: params.request.displayName.trim().slice(0, 120),
         role: params.role,
         status: 'active',
         allowedModules: cleanModules,
+        notes: encodeNotesWithEnvironments(
+          existingParsed.cleanNotes || params.request.message || 'Aprovado via solicitação de acesso',
+          cleanEnvironments,
+          params.role,
+        ),
         updatedAt: serverTimestamp(),
       });
     } else {
+      const rawNote = params.request.message
+        ? `Aprovado via solicitação: ${params.request.message}`
+        : 'Aprovado via solicitação de acesso';
       batch.set(authRef, {
         email: cleanEmail,
         displayName: params.request.displayName.trim().slice(0, 120),
         role: params.role,
         status: 'active',
         allowedModules: cleanModules,
-        notes: params.request.message
-          ? `Aprovado via solicitação: ${params.request.message}`.slice(0, 300)
-          : 'Aprovado via solicitação de acesso',
+        notes: encodeNotesWithEnvironments(rawNote, cleanEnvironments, params.role),
         addedBy: cleanAdmin,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

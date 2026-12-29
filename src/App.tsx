@@ -18,6 +18,7 @@ import {
 import {
   AccessRequestRecord,
   ALL_APP_MODULES,
+  ALL_AUDIENCE_MODES,
   AppModuleKey,
   AppView,
   AUDIENCE_META,
@@ -345,7 +346,31 @@ export default function App() {
     return [];
   }, [isAdmin, authRecord]);
 
-  // Visible unlocked stages (includes Diagnóstico tasting stage for guests & pending-approval accounts)
+  // Per-user environment access control (Admins always have both; users get what Admin granted)
+  const allowedEnvironments = useMemo<AudienceMode[]>(() => {
+    if (isAdmin) return ALL_AUDIENCE_MODES;
+    if (user && isAuthorized && authRecord?.status === 'active') {
+      return authRecord.allowedEnvironments.length > 0
+        ? authRecord.allowedEnvironments
+        : ['parents'];
+    }
+    return ALL_AUDIENCE_MODES;
+  }, [isAdmin, user, isAuthorized, authRecord]);
+
+  const canSwitchEnvironments = allowedEnvironments.length > 1;
+  const effectiveAudienceMode: AudienceMode = allowedEnvironments.includes(audienceMode)
+    ? audienceMode
+    : allowedEnvironments[0];
+
+  // Auto-align persisted audienceMode when user is restricted to a single environment
+  useEffect(() => {
+    if (!authReady || !authCheckReady || !user || !isAuthorized) return;
+    if (!allowedEnvironments.includes(audienceMode)) {
+      setAudienceMode(allowedEnvironments[0]);
+    }
+  }, [authReady, authCheckReady, user, isAuthorized, allowedEnvironments, audienceMode]);
+
+  // Visible unlocked stages (includes Leitura de Sinais tasting stage for guests & pending-approval accounts)
   const unlockedModules = useMemo<AppModuleKey[]>(() => {
     if (user && isAuthorized) return allowedModules;
     if (!isRevoked) return [TASTING_MODULE];
@@ -619,14 +644,14 @@ export default function App() {
       targetProfile,
       playbooks.length + 1,
       contextNote,
-      audienceMode,
+      effectiveAudienceMode,
     );
     setPlaybooks((prev) => [nextPb, ...prev]);
     setActivePlaybookId(nextPb.id);
     setSelectedProfile(targetProfile);
     setView('playbook');
     showFeedback(
-      `Novo roteiro criado para ${getProfiles(audienceMode)[targetProfile].nomeCompleto}.`,
+      `Novo roteiro criado para ${getProfiles(effectiveAudienceMode)[targetProfile].nomeCompleto}.`,
     );
 
     if (user && isAuthorized) {
@@ -786,7 +811,7 @@ export default function App() {
   };
 
   const handleStartFreeTasting = (mode?: AudienceMode) => {
-    if (mode) {
+    if (mode && allowedEnvironments.includes(mode)) {
       setAudienceMode(mode);
     }
     setTastingActive(true);
@@ -795,7 +820,8 @@ export default function App() {
   };
 
   const handleSwitchAudienceInWorkspace = (nextMode: AudienceMode) => {
-    if (nextMode === audienceMode) return;
+    if (!allowedEnvironments.includes(nextMode)) return;
+    if (nextMode === effectiveAudienceMode) return;
     setAudienceMode(nextMode);
     showFeedback(`Ambiente alterado para ${AUDIENCE_META[nextMode].label}.`);
   };
@@ -819,8 +845,12 @@ export default function App() {
     return (
       <LandingView
         brand={brand}
-        audienceMode={audienceMode}
-        onSelectAudienceMode={setAudienceMode}
+        audienceMode={effectiveAudienceMode}
+        onSelectAudienceMode={(mode) => {
+          if (!user || !isAuthorized || allowedEnvironments.includes(mode)) {
+            setAudienceMode(mode);
+          }
+        }}
         isDark={isDark}
         onToggleDark={() => setIsDark((d) => !d)}
         onSignIn={handleSignIn}
@@ -829,7 +859,11 @@ export default function App() {
         authError={authError}
         isAuthorizedSession={Boolean(user && isAuthorized)}
         onEnterApp={(mode) => {
-          if (mode) setAudienceMode(mode);
+          if (mode && allowedEnvironments.includes(mode)) {
+            setAudienceMode(mode);
+          } else {
+            setAudienceMode(allowedEnvironments[0]);
+          }
           setViewingLanding(false);
         }}
       />
@@ -985,48 +1019,64 @@ export default function App() {
 
       {/* Main Content Container */}
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        {/* Separated Dual-Environment Bar (shown across all learning/guidance views) */}
+        {/* Environment Context Bar: Switcher ONLY if user has access to both environments; otherwise locked to their dedicated environment */}
         {view !== 'admin' && (
           <div className="mb-7 flex flex-col justify-between gap-3 rounded-2xl border border-[#E4E6EC] bg-white px-4 py-3 dark:border-[#242933] dark:bg-[#15181E] sm:flex-row sm:items-center">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-                Ambiente ativo:
-              </span>
-              <div
-                role="tablist"
-                aria-label="Selecionar ambiente da plataforma"
-                className="inline-flex rounded-xl border border-[#DCE1EA] bg-[#F4F6F9] p-0.5 dark:border-[#2A303E] dark:bg-[#1B1F28]"
-              >
-                {(['parents', 'self'] as AudienceMode[]).map((mode) => {
-                  const active = audienceMode === mode;
-                  const meta = AUDIENCE_META[mode];
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => handleSwitchAudienceInWorkspace(mode)}
-                      className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-[#111318] text-white dark:bg-[#F1F5F9] dark:text-[#111318]'
-                          : 'text-[#525866] hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white'
-                      }`}
-                    >
-                      {mode === 'parents' ? (
-                        <Users className="h-3.5 w-3.5 shrink-0" />
-                      ) : (
-                        <Compass className="h-3.5 w-3.5 shrink-0" />
-                      )}
-                      <span>{meta.label}</span>
-                    </button>
-                  );
-                })}
+            {canSwitchEnvironments ? (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                  Ambiente ativo:
+                </span>
+                <div
+                  role="tablist"
+                  aria-label="Selecionar ambiente da plataforma"
+                  className="inline-flex rounded-xl border border-[#DCE1EA] bg-[#F4F6F9] p-0.5 dark:border-[#2A303E] dark:bg-[#1B1F28]"
+                >
+                  {allowedEnvironments.map((mode) => {
+                    const active = effectiveAudienceMode === mode;
+                    const meta = AUDIENCE_META[mode];
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => handleSwitchAudienceInWorkspace(mode)}
+                        className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#111318] text-white dark:bg-[#F1F5F9] dark:text-[#111318]'
+                            : 'text-[#525866] hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white'
+                        }`}
+                      >
+                        {mode === 'parents' ? (
+                          <Users className="h-3.5 w-3.5 shrink-0" />
+                        ) : (
+                          <Compass className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span>{meta.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                {effectiveAudienceMode === 'parents' ? (
+                  <Users className="h-4 w-4 shrink-0 text-[#0284C7] dark:text-[#38BDF8]" />
+                ) : (
+                  <Compass className="h-4 w-4 shrink-0 text-[#0E8A58] dark:text-[#34D399]" />
+                )}
+                <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                  Ambiente:
+                </span>
+                <span className="text-xs font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                  {AUDIENCE_META[effectiveAudienceMode].label}
+                </span>
+              </div>
+            )}
 
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-              {AUDIENCE_META[audienceMode].tagline}
+              {AUDIENCE_META[effectiveAudienceMode].tagline}
             </p>
           </div>
         )}
@@ -1040,6 +1090,7 @@ export default function App() {
             onSignIn={handleSignIn}
             isSigningIn={isSigningIn}
             authError={authError}
+            audienceMode={effectiveAudienceMode}
             userEmail={user?.email ?? ''}
             userDisplayName={user?.displayName ?? ''}
             existingRequest={ownAccessRequest}
@@ -1049,7 +1100,7 @@ export default function App() {
           <>
             {view === 'explorer' && isStageUnlockedInWorkspace('explorer') && (
               <ExplorerView
-                audienceMode={audienceMode}
+                audienceMode={effectiveAudienceMode}
                 neuroLens={neuroLens}
                 onSelectNeuroLens={setNeuroLens}
                 selectedProfile={selectedProfile}
@@ -1065,7 +1116,7 @@ export default function App() {
 
             {view === 'matrix' && isStageUnlockedInWorkspace('matrix') && (
               <MatrixView
-                audienceMode={audienceMode}
+                audienceMode={effectiveAudienceMode}
                 selectedProfile={selectedProfile}
                 onInspectProfile={handleInspectFromMatrix}
               />
@@ -1073,7 +1124,7 @@ export default function App() {
 
             {view === 'diagnostic' && isStageUnlockedInWorkspace('diagnostic') && (
               <DiagnosticView
-                audienceMode={audienceMode}
+                audienceMode={effectiveAudienceMode}
                 isDark={isDark}
                 answers={diagnosticState.answers}
                 preferredTieProfile={diagnosticState.preferredTieProfile}
@@ -1095,7 +1146,7 @@ export default function App() {
                 </div>
               ) : (
                 <PlaybookView
-                  audienceMode={audienceMode}
+                  audienceMode={effectiveAudienceMode}
                   neuroLens={neuroLens}
                   onSelectNeuroLens={setNeuroLens}
                   brand={brand}
@@ -1152,12 +1203,18 @@ export default function App() {
                 <span aria-hidden="true">·</span>
                 <span>
                   {isAdmin
-                    ? 'Administrador'
+                    ? 'Administrador · Ambos os ambientes'
                     : !isAuthorized
                       ? 'Degustação · aguardando aprovação'
-                      : allowedModules.length === ALL_APP_MODULES.length
-                        ? 'Acesso completo'
-                        : `${allowedModules.length}/4 etapas liberadas`}
+                      : `${
+                          canSwitchEnvironments
+                            ? 'Ambos os ambientes'
+                            : AUDIENCE_META[effectiveAudienceMode].shortLabel
+                        } · ${
+                          allowedModules.length === ALL_APP_MODULES.length
+                            ? '4/4 etapas'
+                            : `${allowedModules.length}/4 etapas`
+                        }`}
                 </span>
               </>
             ) : (

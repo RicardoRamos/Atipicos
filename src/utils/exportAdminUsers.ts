@@ -2,8 +2,11 @@ import * as XLSX from 'xlsx';
 import {
   AccessRequestRecord,
   ALL_APP_MODULES,
+  ALL_AUDIENCE_MODES,
   APP_MODULES_META,
   AppModuleKey,
+  AUDIENCE_META,
+  AudienceMode,
   AuthorizedUserRecord,
   UserRole,
 } from '../types';
@@ -21,6 +24,7 @@ interface ConsolidatedRow {
   'E-mail': string;
   Status: string;
   'Nível': string;
+  'Ambientes Liberados': string;
   'Tipo de Liberação': string;
   'Etapas Liberadas': string;
   'Observação / Mensagem': string;
@@ -89,6 +93,18 @@ function formatReleaseScope(modules: AppModuleKey[], role: UserRole): string {
   return `Por etapa (${modules.length}/4)`;
 }
 
+function formatEnvironmentsList(envs: AudienceMode[] | undefined, role: UserRole): string {
+  if (role === 'admin') {
+    return 'Pais e Cuidadores, Autoconhecimento Atípico';
+  }
+  const active =
+    Array.isArray(envs) && envs.length > 0 ? envs : (['parents'] as AudienceMode[]);
+  if (ALL_AUDIENCE_MODES.every((m) => active.includes(m))) {
+    return 'Pais e Cuidadores, Autoconhecimento Atípico';
+  }
+  return active.map((m) => AUDIENCE_META[m].label).join(', ');
+}
+
 function translateRequestStatus(status: AccessRequestRecord['status']): string {
   if (status === 'pending') return 'Pendente';
   if (status === 'approved') return 'Aprovada';
@@ -121,6 +137,7 @@ function buildExportDatasets({
       'E-mail': normalizedBootstrap,
       Status: 'Ativo',
       'Nível': 'Administrador',
+      'Ambientes Liberados': 'Pais e Cuidadores, Autoconhecimento Atípico',
       'Tipo de Liberação': 'Acesso completo permanente',
       'Etapas Liberadas': APP_MODULES_META.map((m) => m.shortLabel).join(', '),
       'Observação': '',
@@ -133,6 +150,7 @@ function buildExportDatasets({
       'E-mail': u.email.trim().toLowerCase(),
       Status: u.status === 'active' ? 'Ativo' : 'Suspenso',
       'Nível': u.role === 'admin' ? 'Administrador' : 'Usuário',
+      'Ambientes Liberados': formatEnvironmentsList(u.allowedEnvironments, u.role),
       'Tipo de Liberação': formatReleaseScope(u.allowedModules, u.role),
       'Etapas Liberadas': formatModulesList(u.allowedModules, u.role),
       'Observação': sanitizeCellText(u.notes),
@@ -163,6 +181,7 @@ function buildExportDatasets({
       'E-mail': normalizedBootstrap,
       Status: 'Ativo',
       'Nível': 'Administrador',
+      'Ambientes Liberados': 'Pais e Cuidadores, Autoconhecimento Atípico',
       'Tipo de Liberação': 'Acesso completo permanente',
       'Etapas Liberadas': APP_MODULES_META.map((m) => m.shortLabel).join(', '),
       'Observação / Mensagem': '',
@@ -184,6 +203,7 @@ function buildExportDatasets({
       'E-mail': emailKey,
       Status: u.status === 'active' ? 'Ativo' : 'Suspenso',
       'Nível': u.role === 'admin' ? 'Administrador' : 'Usuário',
+      'Ambientes Liberados': formatEnvironmentsList(u.allowedEnvironments, u.role),
       'Tipo de Liberação': formatReleaseScope(u.allowedModules, u.role),
       'Etapas Liberadas': formatModulesList(u.allowedModules, u.role),
       'Observação / Mensagem': noteText,
@@ -204,6 +224,7 @@ function buildExportDatasets({
       'E-mail': emailKey,
       Status: translateRequestStatus(r.status),
       'Nível': '—',
+      'Ambientes Liberados': '—',
       'Tipo de Liberação': r.status === 'pending' ? 'Aguardando aprovação' : 'Não liberado',
       'Etapas Liberadas': 'Leitura de Sinais (degustação)',
       'Observação / Mensagem': sanitizeCellText(r.message),

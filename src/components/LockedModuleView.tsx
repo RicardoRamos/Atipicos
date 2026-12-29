@@ -13,6 +13,7 @@ import {
   AccessRequestRecord,
   APP_MODULES_META,
   AppModuleKey,
+  AudienceMode,
 } from '../types';
 
 interface LockedModuleViewProps {
@@ -25,6 +26,7 @@ interface LockedModuleViewProps {
   isSigningIn?: boolean;
   authError?: string | null;
   // Pending-auth request props
+  audienceMode?: AudienceMode;
   userEmail?: string;
   userDisplayName?: string;
   existingRequest?: AccessRequestRecord | null;
@@ -89,6 +91,7 @@ export const LockedModuleView: React.FC<LockedModuleViewProps> = ({
   onSignIn,
   isSigningIn = false,
   authError = null,
+  audienceMode = 'parents',
   userEmail = '',
   userDisplayName = '',
   existingRequest = null,
@@ -102,14 +105,27 @@ export const LockedModuleView: React.FC<LockedModuleViewProps> = ({
   const [nameInput, setNameInput] = useState(
     existingRequest?.displayName || userDisplayName || '',
   );
-  const [messageInput, setMessageInput] = useState(existingRequest?.message || '');
+  const [requestedEnv, setRequestedEnv] = useState<'parents' | 'self' | 'both'>(
+    audienceMode,
+  );
+  const [messageInput, setMessageInput] = useState(() =>
+    (existingRequest?.message || '').replace(/^\[Ambiente:[^\]]+\]\s*/i, ''),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     if (existingRequest) {
       setNameInput(existingRequest.displayName || userDisplayName || '');
-      setMessageInput(existingRequest.message || '');
+      const raw = existingRequest.message || '';
+      if (/\[Ambiente:\s*Ambos\]/i.test(raw)) {
+        setRequestedEnv('both');
+      } else if (/\[Ambiente:\s*Autoconhecimento/i.test(raw)) {
+        setRequestedEnv('self');
+      } else if (/\[Ambiente:\s*Pais/i.test(raw)) {
+        setRequestedEnv('parents');
+      }
+      setMessageInput(raw.replace(/^\[Ambiente:[^\]]+\]\s*/i, ''));
     }
   }, [existingRequest, userDisplayName]);
 
@@ -118,10 +134,20 @@ export const LockedModuleView: React.FC<LockedModuleViewProps> = ({
     if (!onSubmitRequest) return;
     setSubmitting(true);
     setRequestFeedback(null);
+    const envLabel =
+      requestedEnv === 'both'
+        ? 'Ambos'
+        : requestedEnv === 'self'
+          ? 'Autoconhecimento Atípico'
+          : 'Pais e Cuidadores';
+    const cleanBody = messageInput.replace(/^\[Ambiente:[^\]]+\]\s*/i, '').trim();
+    const formattedMessage = cleanBody
+      ? `[Ambiente: ${envLabel}] ${cleanBody}`
+      : `[Ambiente: ${envLabel}]`;
     try {
-      await onSubmitRequest(nameInput, messageInput);
+      await onSubmitRequest(nameInput, formattedMessage);
       setRequestFeedback(
-        'Solicitação enviada ao administrador. Assim que aprovada, as etapas serão liberadas automaticamente.',
+        'Solicitação enviada ao administrador. Assim que aprovada, seu ambiente e etapas serão liberados automaticamente.',
       );
     } catch {
       setRequestFeedback(
@@ -256,6 +282,34 @@ export const LockedModuleView: React.FC<LockedModuleViewProps> = ({
                   </div>
                 )}
 
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-[#525866] dark:text-[#94A3B8]">
+                    Qual ambiente você precisa acessar?
+                  </span>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    {(
+                      [
+                        { id: 'parents', label: 'Pais e Cuidadores' },
+                        { id: 'self', label: 'Autoconhecimento Atípico' },
+                        { id: 'both', label: 'Ambos os ambientes' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setRequestedEnv(opt.id)}
+                        className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          requestedEnv === opt.id
+                            ? 'border-[#111318] bg-[#111318] text-white dark:border-[#F1F5F9] dark:bg-[#F1F5F9] dark:text-[#111318]'
+                            : 'border-[#D8DCE4] bg-[#FAFBFD] text-[#525866] hover:border-[#94A3B8] hover:text-[#111318] dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#9CA3AF] dark:hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block space-y-1">
                     <span className="block text-xs font-medium text-[#525866] dark:text-[#94A3B8]">
@@ -278,10 +332,10 @@ export const LockedModuleView: React.FC<LockedModuleViewProps> = ({
                     </span>
                     <input
                       type="text"
-                      maxLength={300}
+                      maxLength={240}
                       value={messageInput}
                       onChange={(e) => setMessageInput(e.target.value)}
-                      placeholder="Ex.: Pai/mãe de criança com TEA ou adulto com TDAH"
+                      placeholder="Ex.: Mãe de criança com TEA / Adulto com TDAH"
                       className="w-full rounded-xl border border-[#D8DCE4] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#111318] outline-none transition-colors focus:border-[#111318] focus:bg-white dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#F1F5F9] dark:focus:border-[#94A3B8] dark:focus:bg-[#222836]"
                     />
                   </label>

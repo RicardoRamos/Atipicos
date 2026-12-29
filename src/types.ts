@@ -6,6 +6,8 @@ export type IntensityLevel = 'Baixa' | 'Média' | 'Alta';
 
 export type AudienceMode = 'parents' | 'self';
 
+export const ALL_AUDIENCE_MODES: AudienceMode[] = ['parents', 'self'];
+
 export type NeuroLens = 'geral' | 'tea' | 'tdah' | 'audhd';
 
 export type AppModuleKey = 'explorer' | 'matrix' | 'diagnostic' | 'playbook';
@@ -137,6 +139,7 @@ export interface AuthorizedUserRecord {
   role: UserRole;
   status: AuthorizationStatus;
   allowedModules: AppModuleKey[];
+  allowedEnvironments: AudienceMode[];
   notes: string;
   addedBy: string;
   createdAt: string;

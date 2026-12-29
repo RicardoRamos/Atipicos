@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  Compass,
   Download,
   FileSpreadsheet,
   ImagePlus,
@@ -13,6 +14,7 @@ import {
   Trash2,
   UserCheck,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { BOOTSTRAP_ADMIN_EMAIL } from '../firebase';
@@ -25,14 +27,18 @@ import {
   listAccessRequests,
   listAuthorizedUsers,
   normalizeEmail,
+  parseRequestedEnvironmentsFromMessage,
   rejectAccessRequest,
   updateAuthorizedUser,
 } from '../services/firestoreService';
 import {
   AccessRequestRecord,
   ALL_APP_MODULES,
+  ALL_AUDIENCE_MODES,
   APP_MODULES_META,
   AppModuleKey,
+  AUDIENCE_META,
+  AudienceMode,
   AuthorizedUserRecord,
   BrandSettings,
   DEFAULT_BRAND_SETTINGS,
@@ -88,13 +94,119 @@ function formatModulesSummary(modules: AppModuleKey[], role: UserRole): string {
     return 'Acesso completo (todas as etapas + Usuários)';
   }
   if (isFullAccess(modules)) {
-    return 'Acesso completo (4/4 etapas)';
+    return 'Todas as etapas (4/4)';
   }
   const labels = APP_MODULES_META.filter((m) => modules.includes(m.key)).map(
     (m) => m.shortLabel,
   );
-  return `Etapas liberadas (${labels.length}/4): ${labels.join(' · ')}`;
+  return `Etapas (${labels.length}/4): ${labels.join(' · ')}`;
 }
+
+function formatEnvironmentsSummary(
+  envs: AudienceMode[] | undefined,
+  role: UserRole,
+): string {
+  if (role === 'admin') {
+    return 'Ambientes: Pais e Cuidadores + Autoconhecimento';
+  }
+  const list =
+    Array.isArray(envs) && envs.length > 0 ? envs : (['parents'] as AudienceMode[]);
+  if (ALL_AUDIENCE_MODES.every((m) => list.includes(m))) {
+    return 'Ambientes: Pais e Cuidadores + Autoconhecimento';
+  }
+  return `Ambiente: ${AUDIENCE_META[list[0]].label}`;
+}
+
+type EnvironmentChoice = 'parents' | 'self' | 'both';
+
+function envsToChoice(envs: AudienceMode[]): EnvironmentChoice {
+  const hasParents = envs.includes('parents');
+  const hasSelf = envs.includes('self');
+  if (hasParents && hasSelf) return 'both';
+  if (hasSelf) return 'self';
+  return 'parents';
+}
+
+function choiceToEnvs(choice: EnvironmentChoice): AudienceMode[] {
+  if (choice === 'both') return ['parents', 'self'];
+  if (choice === 'self') return ['self'];
+  return ['parents'];
+}
+
+interface EnvironmentPickerProps {
+  value: AudienceMode[];
+  onChange: (next: AudienceMode[]) => void;
+  compact?: boolean;
+}
+
+const EnvironmentAccessPicker: React.FC<EnvironmentPickerProps> = ({
+  value,
+  onChange,
+  compact = false,
+}) => {
+  const choice = envsToChoice(value);
+
+  const options: Array<{
+    id: EnvironmentChoice;
+    label: string;
+    shortLabel: string;
+    icon: 'parents' | 'self' | 'both';
+  }> = [
+    {
+      id: 'parents',
+      label: 'Pais e Cuidadores',
+      shortLabel: 'Só Pais',
+      icon: 'parents',
+    },
+    {
+      id: 'self',
+      label: 'Autoconhecimento',
+      shortLabel: 'Só Autoconhecimento',
+      icon: 'self',
+    },
+    {
+      id: 'both',
+      label: 'Ambos os ambientes',
+      shortLabel: 'Ambos',
+      icon: 'both',
+    },
+  ];
+
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {options.map((opt) => {
+          const active = choice === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onChange(choiceToEnvs(opt.id))}
+              className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                active
+                  ? 'border-[#111318] bg-[#111318] text-white dark:border-[#F1F5F9] dark:bg-[#F1F5F9] dark:text-[#111318]'
+                  : 'border-[#D8DCE4] bg-[#FAFBFD] text-[#525866] hover:border-[#94A3B8] hover:text-[#111318] dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#9CA3AF] dark:hover:text-white'
+              }`}
+            >
+              {opt.icon === 'parents' && <Users className="h-3.5 w-3.5 shrink-0" />}
+              {opt.icon === 'self' && <Compass className="h-3.5 w-3.5 shrink-0" />}
+              <span className="truncate">{compact ? opt.shortLabel : opt.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {!compact && (
+        <p className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+          {choice === 'parents'
+            ? 'Vê apenas o ambiente Pais e Cuidadores (sem acesso ao Autoconhecimento).'
+            : choice === 'self'
+              ? 'Vê apenas o ambiente Autoconhecimento Atípico (sem acesso ao ambiente Pais).'
+              : 'Pode alternar livremente entre Pais e Cuidadores e Autoconhecimento Atípico.'}
+        </p>
+      )}
+    </div>
+  );
+};
 
 interface ModulePickerProps {
   value: AppModuleKey[];
@@ -270,6 +382,9 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
   const [emailInput, setEmailInput] = useState('');
   const [nameInput, setNameInput] = useState('');
   const [roleInput, setRoleInput] = useState<UserRole>('user');
+  const [environmentsInput, setEnvironmentsInput] = useState<AudienceMode[]>([
+    'parents',
+  ]);
   const [modulesInput, setModulesInput] = useState<AppModuleKey[]>([
     ...ALL_APP_MODULES,
   ]);
@@ -277,18 +392,24 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Per-request custom approval modules
+  // Per-request custom approval modules & environments
   const [requestModulesMap, setRequestModulesMap] = useState<
     Record<string, AppModuleKey[]>
   >({});
+  const [requestEnvsMap, setRequestEnvsMap] = useState<
+    Record<string, AudienceMode[]>
+  >({});
 
-  // Inline stage editor for existing users
+  // Inline stage + environment editor for existing users
   const [editingModulesUserId, setEditingModulesUserId] = useState<string | null>(
     null,
   );
   const [editingModulesDraft, setEditingModulesDraft] = useState<AppModuleKey[]>(
     [...ALL_APP_MODULES],
   );
+  const [editingEnvsDraft, setEditingEnvsDraft] = useState<AudienceMode[]>([
+    'parents',
+  ]);
 
   // Filters & per-row busy/confirm state
   const [searchTerm, setSearchTerm] = useState('');
@@ -375,6 +496,13 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
     setRequestModulesMap((prev) => ({ ...prev, [reqId]: next }));
   };
 
+  const getRequestEnvironments = (req: AccessRequestRecord): AudienceMode[] =>
+    requestEnvsMap[req.id] ?? parseRequestedEnvironmentsFromMessage(req.message);
+
+  const setRequestEnvironments = (reqId: string, next: AudienceMode[]) => {
+    setRequestEnvsMap((prev) => ({ ...prev, [reqId]: next }));
+  };
+
   const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -392,6 +520,8 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
 
     const targetModules =
       roleInput === 'admin' ? [...ALL_APP_MODULES] : modulesInput;
+    const targetEnvs =
+      roleInput === 'admin' ? [...ALL_AUDIENCE_MODES] : environmentsInput;
 
     setSubmitting(true);
     try {
@@ -400,6 +530,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
         displayName: nameInput,
         role: roleInput,
         allowedModules: targetModules,
+        allowedEnvironments: targetEnvs,
         notes: notesInput,
         adminEmail: currentAdminEmail,
       });
@@ -411,14 +542,11 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
       setEmailInput('');
       setNameInput('');
       setRoleInput('user');
+      setEnvironmentsInput(['parents']);
       setModulesInput([...ALL_APP_MODULES]);
       setNotesInput('');
       onNotify(
-        `Acesso liberado para ${saved.email} (${
-          isFullAccess(saved.allowedModules)
-            ? 'acesso completo'
-            : `${saved.allowedModules.length} etapa${saved.allowedModules.length === 1 ? '' : 's'}`
-        }).`,
+        `Acesso liberado para ${saved.email} — ${formatEnvironmentsSummary(saved.allowedEnvironments, saved.role)}.`,
       );
     } catch {
       setFormError('Não foi possível salvar este usuário. Tente novamente.');
@@ -433,23 +561,22 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
   ) => {
     const selectedMods =
       role === 'admin' ? [...ALL_APP_MODULES] : getRequestModules(req.id);
+    const selectedEnvs =
+      role === 'admin' ? [...ALL_AUDIENCE_MODES] : getRequestEnvironments(req);
     setBusyKey(`req-${req.id}`);
     try {
       await approveAccessRequestAtomic({
         request: req,
         role,
         allowedModules: selectedMods,
+        allowedEnvironments: selectedEnvs,
         adminEmail: currentAdminEmail,
       });
       await loadAll(true);
       onNotify(
         role === 'admin'
-          ? `${req.email} aprovado como Administrador (acesso completo).`
-          : `${req.email} aprovado (${
-              isFullAccess(selectedMods)
-                ? 'acesso completo'
-                : `${selectedMods.length} etapa${selectedMods.length === 1 ? '' : 's'}`
-            }).`,
+          ? `${req.email} aprovado como Administrador (ambos os ambientes).`
+          : `${req.email} aprovado — ${formatEnvironmentsSummary(selectedEnvs, role)}.`,
       );
     } catch {
       onNotify('Erro ao aprovar solicitação. Tente novamente.');
@@ -523,11 +650,15 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
     const nextRole: UserRole = record.role === 'admin' ? 'user' : 'admin';
     const nextModules =
       nextRole === 'admin' ? [...ALL_APP_MODULES] : record.allowedModules;
+    const nextEnvs =
+      nextRole === 'admin' ? [...ALL_AUDIENCE_MODES] : record.allowedEnvironments;
     setBusyKey(`user-${record.id}`);
     try {
       await updateAuthorizedUser(record.id, {
         role: nextRole,
         allowedModules: nextModules,
+        allowedEnvironments: nextEnvs,
+        currentNotes: record.notes,
       });
       setUsers((prev) =>
         prev.map((item) =>
@@ -536,6 +667,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                 ...item,
                 role: nextRole,
                 allowedModules: nextModules,
+                allowedEnvironments: nextEnvs,
                 updatedAt: new Date().toISOString(),
               }
             : item,
@@ -561,6 +693,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
     }
     setEditingModulesUserId(record.id);
     setEditingModulesDraft([...record.allowedModules]);
+    setEditingEnvsDraft([...record.allowedEnvironments]);
   };
 
   const handleSaveUserModules = async (record: AuthorizedUserRecord) => {
@@ -568,6 +701,8 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
     try {
       await updateAuthorizedUser(record.id, {
         allowedModules: editingModulesDraft,
+        allowedEnvironments: editingEnvsDraft,
+        currentNotes: record.notes,
       });
       setUsers((prev) =>
         prev.map((item) =>
@@ -575,6 +710,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
             ? {
                 ...item,
                 allowedModules: [...editingModulesDraft],
+                allowedEnvironments: [...editingEnvsDraft],
                 updatedAt: new Date().toISOString(),
               }
             : item,
@@ -582,14 +718,10 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
       );
       setEditingModulesUserId(null);
       onNotify(
-        `Etapas atualizadas para ${record.email}: ${
-          isFullAccess(editingModulesDraft)
-            ? 'acesso completo'
-            : `${editingModulesDraft.length}/4 etapas`
-        }.`,
+        `Acesso atualizado para ${record.email}: ${formatEnvironmentsSummary(editingEnvsDraft, record.role)}.`,
       );
     } catch {
-      onNotify('Erro ao atualizar etapas liberadas.');
+      onNotify('Erro ao atualizar permissões do usuário.');
     } finally {
       setBusyKey(null);
     }
@@ -845,19 +977,37 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                     setRoleInput(nextRole);
                     if (nextRole === 'admin') {
                       setModulesInput([...ALL_APP_MODULES]);
+                      setEnvironmentsInput([...ALL_AUDIENCE_MODES]);
                     }
                   }}
                   className="w-full rounded-xl border border-[#D8DCE4] bg-[#FAFBFD] px-3.5 py-2.5 text-sm text-[#111318] outline-none transition-colors focus:border-[#111318] focus:bg-white dark:border-[#2E3442] dark:bg-[#1B1F28] dark:text-[#F1F5F9] dark:focus:border-[#94A3B8] dark:focus:bg-[#222836]"
                 >
-                  <option value="user">Usuário — acesso completo ou por etapa escolhida</option>
-                  <option value="admin">Administrador — acesso completo + gestão de usuários</option>
+                  <option value="user">Usuário — acesso por ambiente e etapa escolhidos</option>
+                  <option value="admin">Administrador — ambos os ambientes + gestão de usuários</option>
                 </select>
               </label>
+
+              {/* Environment Access Picker */}
+              <div className="space-y-2 border-t border-[#E4E6EC] pt-3.5 dark:border-[#242933]">
+                <span className="block text-xs font-medium text-[#525866] dark:text-[#94A3B8]">
+                  Ambiente de acesso
+                </span>
+                {roleInput === 'admin' ? (
+                  <p className="rounded-xl border border-[#E4E6EC] bg-[#FAFBFD] px-3.5 py-2.5 text-xs text-[#525866] dark:border-[#242933] dark:bg-[#1B1F28] dark:text-[#94A3B8]">
+                    Administradores têm acesso aos <strong>dois ambientes</strong> (Pais e Cuidadores + Autoconhecimento Atípico).
+                  </p>
+                ) : (
+                  <EnvironmentAccessPicker
+                    value={environmentsInput}
+                    onChange={setEnvironmentsInput}
+                  />
+                )}
+              </div>
 
               {/* Stage Access Picker */}
               <div className="space-y-2 border-t border-[#E4E6EC] pt-3.5 dark:border-[#242933]">
                 <span className="block text-xs font-medium text-[#525866] dark:text-[#94A3B8]">
-                  Escopo de liberação
+                  Etapas liberadas
                 </span>
                 {roleInput === 'admin' ? (
                   <p className="rounded-xl border border-[#E4E6EC] bg-[#FAFBFD] px-3.5 py-2.5 text-xs text-[#525866] dark:border-[#242933] dark:bg-[#1B1F28] dark:text-[#94A3B8]">
@@ -941,6 +1091,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                 {sortedRequests.map((req) => {
                   const isBusy = busyKey === `req-${req.id}`;
                   const reqMods = getRequestModules(req.id);
+                  const reqEnvs = getRequestEnvironments(req);
                   const reqFull = isFullAccess(reqMods);
 
                   return (
@@ -987,15 +1138,27 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                       )}
 
                       {req.status === 'pending' && (
-                        <div className="rounded-xl border border-[#E4E6EC] bg-[#FAFBFD] p-3.5 dark:border-[#242933] dark:bg-[#181C24]">
-                          <div className="mb-2 text-[11px] font-medium text-[#525866] dark:text-[#94A3B8]">
-                            Etapas a liberar na aprovação:
+                        <div className="space-y-3.5 rounded-xl border border-[#E4E6EC] bg-[#FAFBFD] p-3.5 dark:border-[#242933] dark:bg-[#181C24]">
+                          <div>
+                            <div className="mb-2 text-[11px] font-medium text-[#525866] dark:text-[#94A3B8]">
+                              Ambiente a liberar:
+                            </div>
+                            <EnvironmentAccessPicker
+                              value={reqEnvs}
+                              onChange={(next) => setRequestEnvironments(req.id, next)}
+                              compact
+                            />
                           </div>
-                          <ModuleAccessPicker
-                            value={reqMods}
-                            onChange={(next) => setRequestModules(req.id, next)}
-                            compact
-                          />
+                          <div className="border-t border-[#E4E6EC] pt-3 dark:border-[#242933]">
+                            <div className="mb-2 text-[11px] font-medium text-[#525866] dark:text-[#94A3B8]">
+                              Etapas a liberar na aprovação:
+                            </div>
+                            <ModuleAccessPicker
+                              value={reqMods}
+                              onChange={(next) => setRequestModules(req.id, next)}
+                              compact
+                            />
+                          </div>
                         </div>
                       )}
 
@@ -1164,9 +1327,15 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                         </div>
                       </div>
 
-                      {/* Inline Stage Access Summary */}
-                      <div className="font-mono text-xs text-[#525866] dark:text-[#CBD5E1]">
-                        {formatModulesSummary(record.allowedModules, record.role)}
+                      {/* Inline Environment + Stage Access Summary */}
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-[#525866] dark:text-[#CBD5E1]">
+                        <span className="font-medium text-[#111318] dark:text-[#F1F5F9]">
+                          {formatEnvironmentsSummary(record.allowedEnvironments, record.role)}
+                        </span>
+                        <span aria-hidden="true" className="text-[#94A3B8]">
+                          ·
+                        </span>
+                        <span>{formatModulesSummary(record.allowedModules, record.role)}</span>
                       </div>
 
                       {record.notes && (
@@ -1175,16 +1344,33 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                         </p>
                       )}
 
-                      {/* Inline Expandable Stage Editor */}
+                      {/* Inline Expandable Environment + Stage Editor */}
                       {editingModules && record.role === 'user' && (
-                        <div className="space-y-3 rounded-xl border border-[#DCE1EA] bg-[#FAFBFD] p-4 dark:border-[#2B3344] dark:bg-[#181C24]">
+                        <div className="space-y-4 rounded-xl border border-[#DCE1EA] bg-[#FAFBFD] p-4 dark:border-[#2B3344] dark:bg-[#181C24]">
                           <div className="text-xs font-semibold text-[#111318] dark:text-[#F1F5F9]">
-                            Configurar etapas liberadas para {record.displayName || record.email}
+                            Configurar ambiente e etapas para {record.displayName || record.email}
                           </div>
-                          <ModuleAccessPicker
-                            value={editingModulesDraft}
-                            onChange={setEditingModulesDraft}
-                          />
+
+                          <div className="space-y-2">
+                            <span className="block text-[11px] font-medium text-[#525866] dark:text-[#94A3B8]">
+                              Ambiente de acesso
+                            </span>
+                            <EnvironmentAccessPicker
+                              value={editingEnvsDraft}
+                              onChange={setEditingEnvsDraft}
+                            />
+                          </div>
+
+                          <div className="space-y-2 border-t border-[#E4E6EC] pt-3 dark:border-[#242933]">
+                            <span className="block text-[11px] font-medium text-[#525866] dark:text-[#94A3B8]">
+                              Etapas liberadas
+                            </span>
+                            <ModuleAccessPicker
+                              value={editingModulesDraft}
+                              onChange={setEditingModulesDraft}
+                            />
+                          </div>
+
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             <button
                               type="button"
@@ -1193,7 +1379,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                               className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#111318] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#272B36] disabled:opacity-50 dark:bg-[#F1F5F9] dark:text-[#111318] dark:hover:bg-white"
                             >
                               <Check className="h-3.5 w-3.5" />
-                              Salvar etapas
+                              Salvar permissões
                             </button>
                             <button
                               type="button"
@@ -1221,7 +1407,7 @@ export const AdminAccessView: React.FC<AdminAccessViewProps> = ({
                               }`}
                             >
                               <SlidersHorizontal className="h-3.5 w-3.5" />
-                              {editingModules ? 'Fechar etapas' : 'Configurar etapas'}
+                              {editingModules ? 'Fechar acesso' : 'Configurar acesso'}
                             </button>
                           )}
 
