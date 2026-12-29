@@ -15,9 +15,9 @@ export type AppModuleKey = 'explorer' | 'matrix' | 'diagnostic' | 'playbook';
 export type AppView = AppModuleKey | 'admin';
 
 export const ALL_APP_MODULES: AppModuleKey[] = [
+  'diagnostic',
   'explorer',
   'matrix',
-  'diagnostic',
   'playbook',
 ];
 
@@ -101,28 +101,28 @@ export const APP_MODULES_META: Array<{
   description: string;
 }> = [
   {
+    key: 'diagnostic',
+    label: '1. Leitura de Sinais',
+    shortLabel: '1. Leitura de Sinais',
+    description: 'Comece aqui: 6 sinais cotidianos para mapear o perfil e os 2 eixos.',
+  },
+  {
     key: 'explorer',
-    label: 'Guia de Perfis',
-    shortLabel: 'Guia de Perfis',
-    description: 'Estudo do quadrante, lente TEA/TDAH/AuDHD, sobrecarga e etapas de condução.',
+    label: '2. Guia de Perfis',
+    shortLabel: '2. Guia de Perfis',
+    description: 'Estudo do perfil, lente TEA/TDAH/AuDHD, sobrecarga e regulação.',
   },
   {
     key: 'matrix',
-    label: 'Matriz Comparativa',
-    shortLabel: 'Matriz',
-    description: 'Comparação lado a lado da prioridade em cada etapa de acolhimento e combinado.',
-  },
-  {
-    key: 'diagnostic',
-    label: 'Leitura de Sinais',
-    shortLabel: 'Leitura de Sinais',
-    description: 'Questionário de 6 sinais cotidianos com leitura dos eixos comportamentais.',
+    label: '3. Matriz Comparativa',
+    shortLabel: '3. Matriz',
+    description: 'Comparação lado a lado de prioridades e abordagens a evitar.',
   },
   {
     key: 'playbook',
-    label: 'Roteiro',
-    shortLabel: 'Roteiro',
-    description: 'Plano de direcionamento, Dicas Inteligentes, regulação e exportação em PDF.',
+    label: '4. Roteiro',
+    shortLabel: '4. Roteiro',
+    description: 'Plano de ação S·P·I·N, Dicas Inteligentes, regulação e PDF A4.',
   },
 ];
 

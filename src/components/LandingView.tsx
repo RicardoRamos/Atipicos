@@ -30,63 +30,124 @@ interface LandingViewProps {
   onEnterApp?: (mode?: AudienceMode) => void;
 }
 
-const WORKFLOW_BY_AUDIENCE: Record<
-  AudienceMode,
-  Array<{ num: string; title: string; summary: string; detail: string }>
-> = {
+interface SequentialStep {
+  num: string;
+  tabName: string;
+  tag: string;
+  title: string;
+  action: string;
+  outcome: string;
+}
+
+const WORKFLOW_BY_AUDIENCE: Record<AudienceMode, SequentialStep[]> = {
   parents: [
     {
       num: '01',
-      title: 'Observe 6 sinais reais do cotidiano',
-      summary:
-        'Mapeie como a criança ou jovem reage a transições de rotina, frustrações, instruções, conversas difíceis, ritmo de energia e momentos de sobrecarga.',
-      detail:
-        'Não é preciso ter certeza absoluta de primeira: a partir de 3 sinais já aparece uma leitura parcial, e você pode ajustar qualquer escolha a qualquer momento.',
+      tabName: '1. Leitura de Sinais',
+      tag: 'Comece aqui',
+      title: 'Mapeie 6 sinais reais do cotidiano',
+      action:
+        'Responda pensando em situações recorrentes (transições de rotina, frustração, instruções, cansaço e decisões) — não em um dia atípico isolado.',
+      outcome:
+        'Resultado: você descobre o perfil principal (D, I, S ou C), se há perfil misto e a leitura exata nos 2 eixos comportamentais.',
     },
     {
       num: '02',
-      title: 'Combine perfil comportamental + lente TEA / TDAH / AuDHD',
-      summary:
-        'Cada resposta posiciona a pessoa nos eixos Ativo × Reflexivo (ritmo de resposta) e Tarefas × Pessoas (foco principal), cruzados com orientações específicas para TEA, TDAH ou AuDHD.',
-      detail:
-        'O sistema exibe percentuais que somam 100%, aponta empates quando existem e mostra sinais precoces de sobrecarga e como regular antes da crise.',
+      tabName: '2. Guia de Perfis',
+      tag: 'Entenda o porquê',
+      title: 'Aplique a lente TEA, TDAH ou AuDHD e veja sinais de sobrecarga',
+      action:
+        'Abra o perfil identificado, selecione a lente neurodivergente certa no topo e consulte comunicação, adaptações práticas e alertas precoces de crise.',
+      outcome:
+        'Resultado: você entende o que motiva, como falar sem gerar disputa e como regular o corpo e o ambiente antes da sobrecarga escalar.',
     },
     {
       num: '03',
-      title: 'Gere um roteiro de direcionamento pronto em PDF',
-      summary:
-        'Com um clique, monte um guia prático dividido em Sinais, Fricção, Necessidade e Combinado, com frases prontas, dicas de linguagem e plano de regulação.',
-      detail:
-        'Ideal para alinhar família, cuidadores e escola com a mesma linguagem previsível — tudo salvo na nuvem e exportável em PDF A4.',
+      tabName: '3. Matriz Comparativa',
+      tag: 'Evite armadilhas',
+      title: 'Compare onde concentrar energia e quais abordagens evitar',
+      action:
+        'Consulte lado a lado o peso de Sinais, Fricção, Necessidade e Combinado para cada perfil e identifique o que gera bloqueio ou resistência.',
+      outcome:
+        'Resultado: clareza rápida para ajustar expectativas em casa ou na escola sem cair em tentativas que só aumentam o desgaste.',
+    },
+    {
+      num: '04',
+      tabName: '4. Roteiro',
+      tag: 'Transforme em ação',
+      title: 'Monte combinados prontos com Dicas Inteligentes e PDF A4',
+      action:
+        'Crie um roteiro por contexto (manhã, lição, escola) seguindo Sinais → Fricção → Necessidade → Combinado, com trocas práticas de frases.',
+      outcome:
+        'Resultado: um plano concreto com frases do que evitar × o que usar, salvo na nuvem e exportável em PDF para alinhar família e escola.',
     },
   ],
   self: [
     {
       num: '01',
+      tabName: '1. Leitura de Sinais',
+      tag: 'Comece aqui',
       title: 'Observe 6 sinais do seu próprio ritmo',
-      summary:
-        'Reconheça como você inicia tarefas, reage a mudanças de plano, lida com imprevistos, recarrega bateria social e percebe quando está chegando no limite.',
-      detail:
-        'Sem rótulos engessados: a partir de 3 observações já surge uma leitura inicial que você pode revisar sempre que sua fase ou contexto mudar.',
+      action:
+        'Responda como você costuma iniciar tarefas, lidar com imprevistos, recarregar energia social e perceber quando está perto do limite.',
+      outcome:
+        'Resultado: você visualiza seu perfil predominante (D, I, S ou C) e sua posição nos eixos Ativo × Reflexivo e Tarefas × Pessoas.',
     },
     {
       num: '02',
-      title: 'Entenda seus eixos + lente TEA / TDAH / AuDHD',
-      summary:
-        'Veja sua posição nos eixos Ativo × Reflexivo e Tarefas × Pessoas, junto com ajustes práticos para funcionamento autista, TDAH ou perfil combinado (AuDHD).',
-      detail:
-        'Mapeie seus sinais precoces de sobrecarga, estratégias de autorregulação imediata e o que evitar quando a energia executiva cai.',
+      tabName: '2. Guia de Perfis',
+      tag: 'Entenda seu funcionamento',
+      title: 'Combine seu perfil com a lente TEA, TDAH ou AuDHD',
+      action:
+        'Selecione sua lente neurodivergente para ver estratégias de início de tarefa, conforto sensorial, sinais precoces de sobrecarga e autorregulação.',
+      outcome:
+        'Resultado: você troca culpa e mascaramento por estratégias concretas que respeitam seu nível de bateria executiva.',
     },
     {
       num: '03',
-      title: 'Monte seu plano pessoal de regulação e acordos',
-      summary:
-        'Transforme a leitura em um roteiro prático de Sinais, Fricção, Necessidade e Combinado para organizar sua rotina, pedir adaptações e evitar exaustão.',
-      detail:
-        'Salve planos separados por contexto (casa, trabalho, estudos) na nuvem e exporte em PDF A4 sempre que quiser consultar ou compartilhar.',
+      tabName: '3. Matriz Comparativa',
+      tag: 'Evite desgaste',
+      title: 'Veja qual etapa merece mais cuidado no seu dia a dia',
+      action:
+        'Compare as 4 etapas entre os perfis para reconhecer por que certos métodos comuns de produtividade travam em você.',
+      outcome:
+        'Resultado: você identifica gatilhos recorrentes a evitar e descobre onde pequenas mudanças geram mais alívio.',
+    },
+    {
+      num: '04',
+      tabName: '4. Roteiro',
+      tag: 'Transforme em ação',
+      title: 'Construa seu plano pessoal de regulação e acordos em PDF',
+      action:
+        'Monte roteiros separados (casa, trabalho, estudos) em Sinais → Fricção → Necessidade → Combinado com Dicas Inteligentes de comunicação.',
+      outcome:
+        'Resultado: micro-acordos realistas, frases prontas para pedir adaptações e um guia em PDF A4 para consultar sempre que precisar.',
     },
   ],
 };
+
+const METHOD_STAGES_FLOW = [
+  {
+    code: 'S',
+    title: 'Sinais',
+    desc: 'Checar energia, sono, fome e carga sensorial antes de cobrar ou decidir.',
+  },
+  {
+    code: 'P',
+    title: 'Fricção',
+    desc: 'Nomear o gatilho concreto que gera travamento, dispersão ou resistência.',
+  },
+  {
+    code: 'I',
+    title: 'Necessidade',
+    desc: 'Traduzir a reação em necessidade real: pausa, previsibilidade ou passo menor.',
+  },
+  {
+    code: 'N',
+    title: 'Combinado',
+    desc: 'Fechar um próximo passo curto, claro e visual com o corpo já regulado.',
+  },
+];
 
 const CORE_CAPABILITIES = [
   {
@@ -182,7 +243,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               href="#como-funciona"
               className="py-1 text-sm font-medium text-[#525866] transition-colors hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white whitespace-nowrap shrink-0"
             >
-              Como funciona
+              Passo a passo
             </a>
             <a
               href="#recursos"
@@ -320,7 +381,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   href="#como-funciona"
                   className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-medium text-[#525866] underline decoration-[#94A3B8]/60 underline-offset-4 transition-colors hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white whitespace-nowrap"
                 >
-                  Como funciona
+                  Ver passo a passo de uso
                   <ArrowDown className="h-3.5 w-3.5" />
                 </a>
               </div>
@@ -560,49 +621,106 @@ export const LandingView: React.FC<LandingViewProps> = ({
           </div>
         </section>
 
-        {/* Section 2: Como funciona na prática */}
+        {/* Section 2: Passo a passo sequencial de uso do app */}
         <section
           id="como-funciona"
           className="scroll-mt-24 border-t border-[#E4E6EC] py-14 dark:border-[#20242E]"
         >
-          <div className="max-w-2xl space-y-2">
+          <div className="max-w-3xl space-y-2">
             <p className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
-              Como funciona · {AUDIENCE_META[audienceMode].label}
+              Passo a passo · Ordem recomendada no menu ({AUDIENCE_META[audienceMode].label})
             </p>
             <h2 className="text-2xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F5F9] sm:text-3xl [text-wrap:balance]">
               {isParents
-                ? '3 passos para sair da tentativa e erro e direcionar com previsibilidade.'
-                : '3 passos para traduzir seu funcionamento em rotinas e acordos sustentáveis.'}
+                ? 'Siga as 4 etapas em sequência para sair da observação e chegar a combinados reais.'
+                : 'Siga as 4 etapas em sequência para entender seu ritmo e montar acordos sustentáveis.'}
             </h2>
             <p className="text-[15px] leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
-              {isParents
-                ? 'Use em casa, antes de reuniões com a escola ou durante momentos de ajuste de rotina para construir combinados claros.'
-                : 'Use no seu ritmo, sempre que quiser organizar uma mudança de fase, entender um desgaste recorrente ou preparar uma conversa importante.'}
+              O menu superior da plataforma já segue exatamente a ordem certa de uso: comece observando os sinais, aprofunde com a lente neurodivergente, evite armadilhas na matriz e transforme tudo em ação prática no roteiro.
             </p>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
+          {/* Visual 4-step sequence strip matching top nav */}
+          <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {workflowSteps.map((step, idx) => (
+              <div
+                key={step.num}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE1EA] bg-white px-3.5 py-2.5 dark:border-[#242933] dark:bg-[#15181E]"
+              >
+                <div className="min-w-0">
+                  <div className="font-mono text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                    Passo {step.num}
+                  </div>
+                  <div className="truncate text-xs font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                    {step.tabName.replace(/^\d+\.\s*/, '')}
+                  </div>
+                </div>
+                {idx < workflowSteps.length - 1 && (
+                  <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-[#94A3B8] sm:block" />
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Detailed 4-Step Sequential Cards */}
+          <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
             {workflowSteps.map((step) => (
               <article
                 key={step.num}
                 className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E4E6EC] bg-white p-6 dark:border-[#242933] dark:bg-[#15181E]"
               >
-                <div className="space-y-3">
-                  <span className="font-mono text-xs font-semibold tabular-nums text-[#64748B] dark:text-[#94A3B8]">
-                    {step.num}.
-                  </span>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                    <span className="font-semibold tabular-nums text-[#111318] dark:text-[#F1F5F9]">
+                      {step.tabName}
+                    </span>
+                    <span className="text-[11px] text-[#0284C7] dark:text-[#38BDF8]">
+                      {step.tag}
+                    </span>
+                  </div>
                   <h3 className="text-lg font-semibold text-[#111318] dark:text-[#F1F5F9]">
                     {step.title}
                   </h3>
                   <p className="text-sm leading-relaxed text-[#333842] dark:text-[#CBD5E1]">
-                    {step.summary}
+                    {step.action}
                   </p>
                 </div>
-                <p className="border-t border-[#E4E6EC] pt-3.5 text-xs leading-relaxed text-[#64748B] dark:border-[#242933] dark:text-[#94A3B8]">
-                  {step.detail}
+                <p className="border-t border-[#E4E6EC] pt-3.5 text-xs leading-relaxed text-[#525866] dark:border-[#242933] dark:text-[#94A3B8]">
+                  <strong className="font-semibold text-[#111318] dark:text-[#E2E8F0]">
+                    {step.outcome.split(':')[0]}:
+                  </strong>
+                  {step.outcome.slice(step.outcome.indexOf(':') + 1)}
                 </p>
               </article>
             ))}
+          </div>
+
+          {/* Inside Step 4: The S · P · I · N Action Sequence */}
+          <div className="mt-6 rounded-2xl border border-[#E4E6EC] bg-white p-6 dark:border-[#242933] dark:bg-[#15181E]">
+            <div className="space-y-1">
+              <div className="font-mono text-xs font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                Na prática: as 4 fases dentro do Roteiro (S · P · I · N)
+              </div>
+              <p className="text-xs leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+                Regule primeiro, combine depois — cada roteiro conduz você nesta ordem para gerar cooperação real sem escalar crises:
+              </p>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {METHOD_STAGES_FLOW.map((stage) => (
+                <div
+                  key={stage.code}
+                  className="rounded-xl bg-[#F4F6F9] p-3.5 dark:bg-[#1B1F28]"
+                >
+                  <div className="font-mono text-xs font-semibold text-[#111318] dark:text-[#F1F5F9]">
+                    <span className="text-[#0284C7] dark:text-[#38BDF8]">{stage.code}</span> ·{' '}
+                    {stage.title}
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#525866] dark:text-[#9CA3AF]">
+                    {stage.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Two Axes Reading Guide */}

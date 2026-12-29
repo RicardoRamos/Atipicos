@@ -138,11 +138,11 @@ function loadInitialNeuroLens(): NeuroLens {
   return 'geral';
 }
 
-const BASE_NAV_ITEMS: Array<{ id: AppModuleKey; label: string }> = [
-  { id: 'explorer', label: 'Guia de Perfis' },
-  { id: 'matrix', label: 'Matriz Comparativa' },
-  { id: 'diagnostic', label: 'Leitura de Sinais' },
-  { id: 'playbook', label: 'Roteiro' },
+const BASE_NAV_ITEMS: Array<{ id: AppModuleKey; step: string; label: string }> = [
+  { id: 'diagnostic', step: '1', label: 'Leitura de Sinais' },
+  { id: 'explorer', step: '2', label: 'Guia de Perfis' },
+  { id: 'matrix', step: '3', label: 'Matriz Comparativa' },
+  { id: 'playbook', step: '4', label: 'Roteiro' },
 ];
 
 export default function App() {
@@ -164,8 +164,8 @@ export default function App() {
   const [viewingLanding, setViewingLanding] = useState<boolean>(false);
   const [tastingActive, setTastingActive] = useState<boolean>(false);
 
-  // Workspace navigation & domain state
-  const [view, setView] = useState<AppView>('explorer');
+  // Workspace navigation & domain state (starts at Step 1: Leitura de Sinais)
+  const [view, setView] = useState<AppView>('diagnostic');
   const [selectedProfile, setSelectedProfile] = useState<DiscKey>('D');
   const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
 
@@ -507,12 +507,13 @@ export default function App() {
     };
   }, [authReady, authCheckReady, user, isAuthorized, canAccessDiagnostic, showFeedback]);
 
-  // Always show all 4 stages so locked stages display a padlock and act as upgrade triggers
+  // Always show all 4 sequential steps so locked stages display a padlock and act as upgrade triggers
   const navItems = useMemo<
-    Array<{ id: AppView; label: string; locked: boolean }>
+    Array<{ id: AppView; step?: string; label: string; locked: boolean }>
   >(() => {
     const stageItems = BASE_NAV_ITEMS.map((item) => ({
       id: item.id as AppView,
+      step: item.step,
       label: item.label,
       locked: !unlockedModules.includes(item.id),
     }));
@@ -575,7 +576,7 @@ export default function App() {
     initialViewSyncedUidRef.current = null;
     try {
       await signOut(auth);
-      setView('explorer');
+      setView('diagnostic');
       setViewingLanding(false);
       setTastingActive(false);
       setPlaybooks([createDefaultPlaybook('D', 1, undefined, audienceMode)]);
@@ -910,7 +911,7 @@ export default function App() {
             <BrandMark brand={brand} />
           </button>
 
-          {/* Zone 2: Concise single-line text nav links with padlocks on locked stages */}
+          {/* Zone 2: Concise single-line sequential step nav links with padlocks on locked stages */}
           <nav
             aria-label="Navegação principal"
             className="hidden items-center gap-6 md:flex"
@@ -924,8 +925,8 @@ export default function App() {
                   onClick={() => setView(item.id)}
                   title={
                     item.locked
-                      ? `${item.label} — requer liberação`
-                      : item.label
+                      ? `${item.step ? `${item.step}. ` : ''}${item.label} — requer liberação`
+                      : `${item.step ? `Etapa ${item.step}: ` : ''}${item.label}`
                   }
                   className={`inline-flex items-center gap-1.5 py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                     active
@@ -935,6 +936,11 @@ export default function App() {
                         : 'text-[#525866] hover:text-[#111318] dark:text-[#9CA3AF] dark:hover:text-white'
                   }`}
                 >
+                  {item.step && (
+                    <span className="font-mono text-[11px] tabular-nums opacity-65">
+                      {item.step}.
+                    </span>
+                  )}
                   <span>{item.label}</span>
                   {item.locked && (
                     <Lock
@@ -1009,6 +1015,11 @@ export default function App() {
                       : 'text-[#525866] dark:text-[#9CA3AF]'
                 }`}
               >
+                {item.step && (
+                  <span className="font-mono text-[10px] tabular-nums opacity-65">
+                    {item.step}.
+                  </span>
+                )}
                 <span>{item.label}</span>
                 {item.locked && <Lock className="h-3 w-3 shrink-0 opacity-75" />}
               </button>
